@@ -7,7 +7,7 @@ import { useAuth } from '../hooks/useAuth.js';
  * Wrong role → the 403 page. Role checks here only improve UX; the backend
  * still answers 403.
  */
-export default function ProtectedRoute({ allowedRoles }) {
+export default function ProtectedRoute({ allowedRoles, children }) {
   const { user } = useAuth();
   const location = useLocation();
 
@@ -15,5 +15,7 @@ export default function ProtectedRoute({ allowedRoles }) {
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return <Navigate to="/403" replace state={{ from: location }} />;
   }
-  return <Outlet />;
+  // With children (role-gated dashboard pages) render them directly;
+  // otherwise render nested routes via <Outlet />.
+  return children ?? <Outlet />;
 }

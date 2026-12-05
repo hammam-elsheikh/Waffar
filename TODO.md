@@ -13,7 +13,7 @@
 - Layered: `pages` (screens) → `components` (UI) → `hooks`/`context` (state) → `services` (data access, swappable for the Laravel API) → `utils` (pure rules: roles, permissions, validators).
 - Backend will be Laravel. **Frontend role checks are UX only; the backend enforces authorization and returns 403.**
 
-## B. Current Implementation (Phase 1 — Authentication)
+## B. Current Implementation (Phases 1–2)
 
 - Login page: email, password, show/hide password, remember me, forgot-password link (UI only), link to Register.
 - Register page: full name, email, role selection (cards), branch select (shown only for branch-scoped roles), password + confirmation, terms checkbox (link is UI only), link to Login.
@@ -27,6 +27,22 @@
 - Temporary page `/app` (`SessionPlaceholder`) — shows the signed-in user and logout. **Not a dashboard; delete when the real layout lands.**
 
 Mock accounts (dev only, password `Waffer@123`): `owner@`, `manager@`, `keeper@`, `kitchen@`, `admin@waffer.test`.
+
+## B3. App shell & dashboards (2026-12-06 — code done, browser test pass pending)
+
+- App shell (`layouts/AppLayout.jsx`): green sidebar on desktop (nav from permissions via `utils/navigation.js`, user card + logout at the bottom), top bar (global search, branch selector / branch chip, notifications bell, profile menu), bottom nav on mobile (home, inventory, purchases, centre "+" quick-actions sheet, "المزيد" sheet with the rest + profile + logout).
+- Branch context (`context/BranchContext.jsx`): owner/admin switch branches or "كل الفروع" (persisted in localStorage); everyone else is locked to their own branch. Dashboards and notifications filter by the active branch.
+- Global search (`components/layout/GlobalSearch.jsx`): overlay search across materials (with on-hand stock + below-par flag), suppliers (phone), menu items (price hidden for kitchen staff). Debounced, min 2 chars.
+- Notifications bell (`components/layout/NotificationBell.jsx`): unread badge, dropdown list, click marks read + navigates, "mark all read". Read state in localStorage (`waffer.notifications.read`).
+- Dashboards (mock data in `services/mockDashboardData.js`, access via `services/dashboardService.js` — same swap-for-API pattern as auth; dates are relative to "now" so the demo always looks alive):
+  - Owner (`/dashboard/owner`): inventory value, waste this month, pending gross-waste reviews, counts awaiting approval, waste by reason (computed from records: expired 51% / damaged 28% / prep error 22%), top 5 wasted materials, branch comparison table, sample insights.
+  - Branch manager (`/dashboard/manager`): "needed from me today" (expiring batches ≤14d, pending receipts, counts to approve, below-par items), quick actions (receive / log waste / start count), recent waste.
+  - Store keeper (`/dashboard/keeper`): pending receipts, below-par items, expiring batches (FEFO order).
+  - Kitchen (`/dashboard/kitchen`): today's waste (quantities only — **no prices/costs, per spec §3.2**; the service strips `unitCost` and money totals), expiring-soon batches for prep planning, menu (names only, no prices).
+- Per-role home paths (`getHomePath`): owner/admin → `/dashboard/owner`, manager → `/dashboard/manager`, keeper → `/dashboard/keeper`, kitchen → `/dashboard/kitchen`. `SessionPlaceholder` and the `/app` route are deleted.
+- Phase 3+ routes (`/inventory`, `/purchases`, `/menu`, `/waste`, `/settings`, `/receiving`, `/waste/new`, `/stock-count/new`) render a `ComingSoon` page so sidebar/quick-action links never dead-end; the real pages replace it when their phase lands.
+- `ProtectedRoute` now also renders `children` (role-gated dashboard pages) instead of only `<Outlet />`.
+- Mock seed (Tanta + Mahalla): 12 materials, 21 batches, 4 suppliers, 6 menu items, 4 purchase orders, 3 stock counts, 19 waste records (total 14,090 ج), 6 notifications, 3 sample insights. Tanta inventory value 18,610 ج, Mahalla 11,082 ج.
 
 ## B2. Auth completion (2026-12-06 — code done, browser test pass pending)
 
@@ -51,24 +67,39 @@ src/
   context/AuthContext.jsx session state (user, login, register, logout,
                           updateProfile, changePassword) + session-expiry
                           timer + `waffer:unauthorized` listener
+  context/BranchContext.jsx active branch (owner/admin can switch or pick
+                          "all"; others locked to their branch)
   hooks/                  useAuth, useForm (validation + submit), useBranches
   layouts/AuthLayout.jsx  split screen brand panel + page
+  layouts/AppLayout.jsx   sidebar + top bar + mobile bottom nav + sheets
   pages/
     auth/                 Login.jsx, Register.jsx, ForgotPassword.jsx,
                           ResetPassword.jsx, AcceptInvite.jsx
-    app/SessionPlaceholder.jsx   TEMPORARY
     app/Profile.jsx
+    dashboard/            OwnerDashboard.jsx, ManagerDashboard.jsx,
+                          KeeperDashboard.jsx, KitchenDashboard.jsx
+    ComingSoon.jsx        placeholder for Phase 3+ routes
     Forbidden.jsx         403 page
     NotFound.jsx
-  routes/                 AppRoutes, ProtectedRoute (wrong role → /403), GuestRoute
+  routes/                 AppRoutes, ProtectedRoute (wrong role → /403,
+                          also renders children), GuestRoute
   services/               authService (FACADE: API when VITE_API_URL is set,
                           mock otherwise), mockAuthService (MOCK incl. reset
                           tokens + invites + profile), apiAuthService (Laravel
                           API), api/client.js (axios + Sanctum CSRF),
-                          authErrors, mockData  ← replace mock with API
+                          authErrors, mockData, mockDashboardData (MOCK
+                          materials/batches/orders/waste/notifications),
+                          dashboardService (MOCK dashboards/search) ← replace
+                          mocks with API
   styles/                 tokens.css (brand), base.css, components.css, auth.css
-                          (incl. invite-card, profile-divider, forbidden-icon)
-  utils/                  roles.js, permissions.js, validators.js
+                          (incl. invite-card, profile-divider, forbidden-icon),
+                          app.css (shell, sidebar, top bar, bottom nav,
+                          sheets, search, notifications, dashboards)
+  utils/                  roles.js, permissions.js, validators.js,
+                          dashboard.js (pure rules: batch status, par level,
+                          waste by reason, EGP/time formatting),
+                          navigation.js (sidebar/bottom-nav/quick actions from
+                          permissions)
   App.jsx, main.jsx
 ```
 
@@ -90,18 +121,22 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 - [x] Profile page
 
 ### Main Layout & Navigation
-- [ ] App shell: sidebar (desktop), bottom nav + "+" quick actions sheet (mobile), top bar
-- [ ] Sidebar built from permissions per role
-- [ ] Branch selector in top bar (Owner only; fixed branch name for others)
-- [ ] Global search, notifications bell
-- [ ] Per-role home path (replace `getHomePath`), remove `SessionPlaceholder`
+- [x] App shell: sidebar (desktop), bottom nav + "+" quick actions sheet (mobile), top bar
+- [x] Sidebar built from permissions per role
+- [x] Branch selector in top bar (Owner only; fixed branch name for others)
+- [x] Global search, notifications bell
+- [x] Per-role home path (replace `getHomePath`), remove `SessionPlaceholder`
 
 ### Owner Dashboard
-- [ ] Waste cost, inventory value, waste by reason, branch comparison, AI highlights
+- [x] Waste cost, inventory value, waste by reason, branch comparison, AI highlights
 
 ### Branch Manager Dashboard
-- [ ] "Needed from me today" cards (near-expiry batches, pending receipts, counts to approve)
-- [ ] Quick actions: receive goods, log waste, start count
+- [x] "Needed from me today" cards (near-expiry batches, pending receipts, counts to approve)
+- [x] Quick actions: receive goods, log waste, start count
+
+### Store Keeper & Kitchen Dashboards (needed as per-role home pages)
+- [x] Keeper: pending receipts, below-par items, expiring batches (FEFO)
+- [x] Kitchen: today's waste (quantities only, no prices/costs), expiring-soon batches, menu (no prices)
 
 ### Inventory Management
 - [ ] Materials & units (conversions)
@@ -183,21 +218,46 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
     click-through (register → login → profile → forgot/reset → invite →
     403 → 60s session expiry) still needs a browser on the same machine as
     the dev server — run it locally, or re-run the pass once the dev server
-    is reachable. The wrong-role → `/403` redirect is verified by code
-    review only: no role-restricted route exists yet to exercise it
-    end-to-end (Phase 2 adds them).
+    is reachable. **Update 2026-12-06 (Phase 2):** the wrong-role → `/403`
+    redirect is now testable end-to-end — role-restricted routes exist
+    (e.g. log in as kitchen and open `/dashboard/owner`).
+
+**Phase 2 — App shell & dashboards**
+- [x] App shell (sidebar, top bar, mobile bottom nav + quick-actions sheet)
+- [x] Sidebar / bottom nav / quick actions from the permission matrix
+- [x] Branch selector (owner) / fixed branch chip (others)
+- [x] Global search (materials, suppliers, menu items)
+- [x] Notifications bell (unread badge, mark read / mark all read)
+- [x] Owner dashboard
+- [x] Branch manager dashboard ("needed today" + quick actions)
+- [x] Store keeper dashboard
+- [x] Kitchen dashboard (no prices/costs, per spec §3.2)
+- [x] Per-role home paths; `SessionPlaceholder` deleted
+- [x] `ComingSoon` pages for Phase 3+ routes
+- [ ] Manual browser test pass (same blocker as Phase 1 — needs a browser on
+  the same machine as the dev server): log in as each of the 5 mock roles
+  and check the right dashboard + sidebar items; owner switches branch and
+  the numbers change; search "دجاج" shows stock; bell marks a notification
+  read; kitchen dashboard shows no EGP anywhere; kitchen opening
+  `/dashboard/owner` lands on `/403`.
 
 ## G. Progress Log
 
-- **2026-12-06 — Auth completion.** Implemented all 7 open auth items
-  (forgot/reset password, accept-invitation, 403 page + redirect, session
-  expiry auto-logout, Laravel API adapter with `VITE_API_URL` switch, profile
-  page). `npm run build` passes; `vite preview` smoke test passes (200 on
-  `/` and `/login`, JS bundle loads). Browser test pass blocked, see above.
-  Dev-only: `VITE_SESSION_TTL_MS` overrides the session lifetime for
-  testing expiry; mock reset links are shown in DEV only.
+- **2026-12-06 — Phase 2: app shell & dashboards.** Built the full shell
+  (permission-based sidebar, top bar with search/branch selector/notifications,
+  mobile bottom nav + "+" quick-actions sheet), branch context (owner switches
+  branches, others locked), and 4 per-role dashboards on mock data
+  (owner/manager/keeper/kitchen). Kitchen dashboard shows no prices/costs
+  (spec §3.2) — the service strips them, and search hides dish prices for
+  kitchen too. `SessionPlaceholder` deleted; Phase 3+ routes render
+  `ComingSoon` until their phase lands. `npm run build` passes; `vite
+  preview` smoke test passes (200 on `/`, `/login`, `/dashboard/owner`).
+  Dashboard math verified by node (waste by reason, inventory values,
+  below-par items). Two bugs found and fixed in review: waste-reason labels
+  showed raw ids, and 7 of 13 Tanta materials were below par. Browser test
+  pass blocked, see above.
 
-**Phase 2 — App shell & dashboards:** [ ] pending
+**Phase 2 — App shell & dashboards:** [x] done
 **Phase 3 — Core cycle (inventory, purchasing, receiving, waste, count):** [ ] pending
 **Phase 4 — Sales, recipes, reports, AI insights:** [ ] pending
 **Phase 5 — Admin, polish, API integration:** [ ] pending

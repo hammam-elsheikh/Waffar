@@ -71,7 +71,22 @@ export const roleRequiresBranch = (role) => Boolean(ROLE_META[role]?.requiresBra
 export const getRoleLabel = (role) => ROLE_META[role]?.labelAr ?? role;
 
 /**
- * Where a signed-in user lands. Every role goes to the same temporary page
- * until the real dashboards exist (see TODO.md → Main Layout & Navigation).
+ * Where a signed-in user lands — one dashboard per role.
+ * Admin has no dedicated dashboard yet (Phase 5); the owner dashboard shows
+ * all branches, so it is the closest home for now.
  */
-export const getHomePath = () => '/app';
+export const getHomePath = (role) => {
+  switch (role) {
+    case ROLES.OWNER:
+    case ROLES.ADMIN:
+      return '/dashboard/owner';
+    case ROLES.BRANCH_MANAGER:
+      return '/dashboard/manager';
+    case ROLES.STORE_KEEPER:
+      return '/dashboard/keeper';
+    case ROLES.KITCHEN_STAFF:
+      return '/dashboard/kitchen';
+    default:
+      return '/dashboard/manager';
+  }
+};

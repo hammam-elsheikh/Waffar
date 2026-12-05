@@ -7,7 +7,7 @@ import PasswordField from '../../components/common/PasswordField.jsx';
 import TextField from '../../components/common/TextField.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useForm } from '../../hooks/useForm.js';
-import { getRoleLabel } from '../../utils/roles.js';
+import { getHomePath, getRoleLabel } from '../../utils/roles.js';
 import { MESSAGES, NAME_MIN_LENGTH, validatePassword } from '../../utils/validators.js';
 
 function validateName(values) {
@@ -159,7 +159,7 @@ export default function Profile() {
         </form>
 
         <p className="auth-switch">
-          <Link to="/app">الرجوع للوحة الرئيسية</Link>
+          <Link to={user ? getHomePath(user.role) : '/login'}>الرجوع للوحة الرئيسية</Link>
         </p>
       </section>
     </main>
