@@ -1,0 +1,30 @@
+/* Brand tokens — from the Waffer identity sheet. Change here, nowhere else. */
+:root {
+  --color-primary: #0f7a55;
+  --color-primary-dark: #0b6045;
+  --color-primary-soft: #e1f0e8;
+  --color-accent: #c6f432;
+  --color-bg: #f2f8f4;
+  --color-surface: #ffffff;
+  --color-text: #0f2a22;
+  --color-text-muted: #566b63;
+  --color-border: #d3e3da;
+  --color-border-strong: #9dbdae;
+  --color-warning-bg: #fdf0d5;
+  --color-warning-text: #7a4b05;
+  --color-warning-border: #f2ddae;
+  --color-error: #c8402f;
+  --color-error-soft: #fbe9e6;
+  --color-error-text: #8e2b1e;
+
+  --font-family: 'Cairo', system-ui, 'Segoe UI', Tahoma, sans-serif;
+  --weight-regular: 400;
+  --weight-semibold: 600;
+  --weight-heavy: 800;
+
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --control-height: 48px; /* brand rule: controls are at least 44px */
+  --shadow-card: 0 1px 2px rgba(15, 42, 34, 0.05), 0 18px 40px -18px rgba(15, 42, 34, 0.22);
+  --transition: 160ms ease;
+}

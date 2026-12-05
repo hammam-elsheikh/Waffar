@@ -1,0 +1,323 @@
+/* ---------- Shell ---------- */
+.auth-shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(380px, 5fr) 7fr;
+}
+
+/* Brand panel (sits on the right in RTL, like the identity sheet) */
+.auth-brand {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 3rem clamp(2rem, 4vw, 4rem);
+  color: #fff;
+  background:
+    radial-gradient(120% 80% at 0% 100%, rgba(8, 70, 49, 0.9) 0%, rgba(8, 70, 49, 0) 60%),
+    var(--color-primary);
+}
+.auth-brand__art {
+  position: absolute;
+  inset-inline-end: -140px;
+  top: 24%;
+  width: 560px;
+  max-width: none;
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+.auth-brand__leaf {
+  fill: rgba(255, 255, 255, 0.07);
+}
+.auth-brand__stem {
+  fill: none;
+  stroke: rgba(198, 244, 50, 0.4);
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+.auth-brand__logo,
+.auth-brand__copy {
+  position: relative;
+}
+.auth-brand__copy h2 {
+  max-width: 17ch;
+  font-size: clamp(1.7rem, 2.4vw, 2.3rem);
+  line-height: 1.55;
+}
+.auth-brand__copy p {
+  max-width: 38ch;
+  margin-top: 1rem;
+  color: rgba(255, 255, 255, 0.86);
+  line-height: 1.9;
+}
+
+/* Form side */
+.auth-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.5rem;
+  background:
+    radial-gradient(60% 50% at 100% 0%, rgba(198, 244, 50, 0.16) 0%, rgba(198, 244, 50, 0) 70%),
+    var(--color-bg);
+}
+.auth-card {
+  width: 100%;
+  max-width: 560px;
+  padding: 2.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+/* ---------- Content ---------- */
+.auth-header {
+  margin-bottom: 1.75rem;
+}
+.auth-header h1 {
+  font-size: 1.85rem;
+}
+.auth-header p {
+  margin-top: 0.35rem;
+  color: var(--color-text-muted);
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+.auth-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-block: -0.35rem;
+}
+.auth-row .field {
+  gap: 0;
+}
+.auth-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.15rem;
+}
+.auth-switch {
+  margin-top: 1.5rem;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+.auth-switch a {
+  font-weight: var(--weight-semibold);
+}
+
+/* ---------- Role selector ---------- */
+.role-selector {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.role-selector legend {
+  margin-bottom: 0.5rem;
+}
+.role-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+}
+.role-card {
+  display: block;
+  position: relative;
+  cursor: pointer;
+}
+.role-card__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.role-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  height: 100%;
+  min-height: 44px;
+  padding: 0.85rem 0.9rem;
+  background: #fff;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  transition: border-color var(--transition), background var(--transition), box-shadow var(--transition);
+}
+.role-card:hover .role-card__body {
+  border-color: var(--color-border-strong);
+}
+.role-card__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.role-card__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  transition: background var(--transition), color var(--transition);
+}
+.role-card__title {
+  font-weight: var(--weight-heavy);
+  font-size: 0.98rem;
+}
+.role-card__desc {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+.role-card__input:checked + .role-card__body {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  box-shadow: 0 0 0 3px rgba(15, 122, 85, 0.14);
+}
+.role-card__input:checked + .role-card__body .role-card__icon {
+  background: var(--color-primary);
+  color: #fff;
+}
+.role-card__input:focus-visible + .role-card__body {
+  outline: 3px solid rgba(15, 122, 85, 0.45);
+  outline-offset: 2px;
+}
+.role-selector.field--error .role-card__body {
+  border-color: var(--color-error);
+}
+
+/* ---------- Dev hint + temporary pages ---------- */
+.dev-hint {
+  margin-top: 1.25rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+.dev-hint summary {
+  min-height: 32px;
+  cursor: pointer;
+  font-weight: var(--weight-semibold);
+}
+.dev-hint ul {
+  margin: 0.4rem 0;
+  padding: 0;
+  list-style: none;
+}
+.dev-hint li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dev-hint code {
+  font-size: 0.8rem;
+}
+
+.session-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+.session-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  width: 100%;
+  max-width: 420px;
+  padding: 2rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.session-card h1 {
+  font-size: 1.5rem;
+}
+.session-card dl {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+.session-card dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.session-card dt {
+  color: var(--color-text-muted);
+}
+.session-card dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+/* ---------- Responsive ---------- */
+@media (min-width: 640px) {
+  .auth-grid-2 {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  .role-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 1100px) {
+  .auth-shell {
+    grid-template-columns: minmax(320px, 4fr) 6fr;
+  }
+  .auth-brand {
+    padding: 2.25rem 2rem;
+  }
+}
+
+/* Tablet & mobile: brand panel becomes a compact header band */
+@media (max-width: 899px) {
+  .auth-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .auth-brand {
+    padding: 1.25rem 1.5rem 3.5rem;
+    border-radius: 0 0 28px 28px;
+  }
+  .auth-brand__copy,
+  .auth-brand__art {
+    display: none;
+  }
+  .auth-brand .logo__ar {
+    font-size: 2rem;
+  }
+  .auth-main {
+    align-items: flex-start;
+    padding: 0 1rem 2rem;
+  }
+  .auth-card {
+    margin-top: -2rem;
+    padding: 1.75rem 1.25rem;
+  }
+  .auth-header h1 {
+    font-size: 1.6rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .auth-card {
+    padding: 1.5rem 1rem;
+  }
+}
