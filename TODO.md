@@ -28,6 +28,17 @@
 
 Mock accounts (dev only, password `Waffer@123`): `owner@`, `manager@`, `keeper@`, `kitchen@`, `admin@waffer.test`.
 
+## B2. Auth completion (2026-12-06 — code done, browser test pass pending)
+
+- Forgot password page (`/forgot-password`): email form, always-"succeeds" (never reveals whether the email exists), success state. Mock returns the reset token and shows the reset link in DEV only; the real API emails it.
+- Reset password page (`/reset-password?token=…`): token verified on load, invalid/expired states with a link to request a new one, new password + confirmation, success → login. Reset links are valid 1 hour, one use only.
+- Accept-invitation page (`/accept-invite?token=…`): shows the invited name/email/role/branch, set password + confirmation, success → login. Invites are valid 7 days, one use only. Mock seeds two demo invites (`invite-owner-demo`, `invite-admin-demo`).
+- 403 page (`/403`): signed-in users with the wrong role are redirected here by `ProtectedRoute` (was: redirect home). Shows the current role and a button back home.
+- Session expiry handling: `AuthContext` arms a timer at the session's `expiresAt` and auto-logs-out mid-use; Login shows a one-time "انتهت جلستك" notice afterwards. A 401 from the API fires `waffer:unauthorized` and also logs out. `getSession()` now returns `{ user, expiresAt }`.
+- Profile page (`/profile`, protected): shows email/role/branch, edit full name, change password (current + new + confirm). Linked from the temporary `/app` page.
+- Laravel API adapter: `axios` added; `services/api/client.js` (Axios instance, `withCredentials`, Sanctum CSRF cookie fetch with one 419 retry, error mapping to `AuthError`) and `services/apiAuthService.js` (same contract as the mock: login/register/logout/getSession/getBranches/reset/invite/profile/password). `services/authService.js` is now a facade: when `VITE_API_URL` is set it uses the API, otherwise the mock. The old mock moved to `services/mockAuthService.js` unchanged in behavior. `VITE_SESSION_TTL_MS` is a dev-only override for testing expiry.
+- Login's "forgot password" is now a real link to `/forgot-password` (was a dead button).
+
 ## C. Project Structure
 
 ```
@@ -37,16 +48,26 @@ src/
     common/               generic UI: Button, TextField, PasswordField, SelectField,
                           Checkbox, Alert, FieldError, Logo
     auth/                 auth-only UI: AuthHeader, RoleSelector
-  context/AuthContext.jsx session state (user, login, register, logout)
+  context/AuthContext.jsx session state (user, login, register, logout,
+                          updateProfile, changePassword) + session-expiry
+                          timer + `waffer:unauthorized` listener
   hooks/                  useAuth, useForm (validation + submit), useBranches
   layouts/AuthLayout.jsx  split screen brand panel + page
   pages/
-    auth/                 Login.jsx, Register.jsx
+    auth/                 Login.jsx, Register.jsx, ForgotPassword.jsx,
+                          ResetPassword.jsx, AcceptInvite.jsx
     app/SessionPlaceholder.jsx   TEMPORARY
+    app/Profile.jsx
+    Forbidden.jsx         403 page
     NotFound.jsx
-  routes/                 AppRoutes, ProtectedRoute, GuestRoute
-  services/               authService (MOCK), authErrors, mockData  ← replace with API
+  routes/                 AppRoutes, ProtectedRoute (wrong role → /403), GuestRoute
+  services/               authService (FACADE: API when VITE_API_URL is set,
+                          mock otherwise), mockAuthService (MOCK incl. reset
+                          tokens + invites + profile), apiAuthService (Laravel
+                          API), api/client.js (axios + Sanctum CSRF),
+                          authErrors, mockData  ← replace mock with API
   styles/                 tokens.css (brand), base.css, components.css, auth.css
+                          (incl. invite-card, profile-divider, forbidden-icon)
   utils/                  roles.js, permissions.js, validators.js
   App.jsx, main.jsx
 ```
@@ -60,13 +81,13 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 - [x] Register page + role/branch selection
 - [x] Mock auth service, session, logout function
 - [x] Centralized roles and permission matrix
-- [ ] Forgot password page (reset link valid 1 hour)
-- [ ] Reset password page
-- [ ] Accept-invitation page (set password from emailed link) — Owner/Admin/user invites
-- [ ] 403 "no permission" page and redirect for wrong role
-- [ ] Session expiry handling + auto logout
-- [ ] Replace mock `authService` with Laravel API (Sanctum cookie session, CSRF)
-- [ ] Profile page
+- [x] Forgot password page (reset link valid 1 hour)
+- [x] Reset password page
+- [x] Accept-invitation page (set password from emailed link) — Owner/Admin/user invites
+- [x] 403 "no permission" page and redirect for wrong role
+- [x] Session expiry handling + auto logout
+- [x] Replace mock `authService` with Laravel API (Sanctum cookie session, CSRF)
+- [x] Profile page
 
 ### Main Layout & Navigation
 - [ ] App shell: sidebar (desktop), bottom nav + "+" quick actions sheet (mobile), top bar
@@ -155,6 +176,26 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 - [x] Routing + guest/protected routes
 - [x] TODO.md
 - [ ] Manual browser test pass (run `npm install && npm run dev`, check console)
+  - Blocked 2026-12-06: the cloud browser cannot reach `localhost` (loopback
+    blocked), and tunnels from this machine fail (localtunnel hangs,
+    cloudflared quick tunnel fails TLS). `npm run build` passes and the
+    preview server serves `/`, `/login` (200, JS bundle loads). Full
+    click-through (register → login → profile → forgot/reset → invite →
+    403 → 60s session expiry) still needs a browser on the same machine as
+    the dev server — run it locally, or re-run the pass once the dev server
+    is reachable. The wrong-role → `/403` redirect is verified by code
+    review only: no role-restricted route exists yet to exercise it
+    end-to-end (Phase 2 adds them).
+
+## G. Progress Log
+
+- **2026-12-06 — Auth completion.** Implemented all 7 open auth items
+  (forgot/reset password, accept-invitation, 403 page + redirect, session
+  expiry auto-logout, Laravel API adapter with `VITE_API_URL` switch, profile
+  page). `npm run build` passes; `vite preview` smoke test passes (200 on
+  `/` and `/login`, JS bundle loads). Browser test pass blocked, see above.
+  Dev-only: `VITE_SESSION_TTL_MS` overrides the session lifetime for
+  testing expiry; mock reset links are shown in DEV only.
 
 **Phase 2 — App shell & dashboards:** [ ] pending
 **Phase 3 — Core cycle (inventory, purchasing, receiving, waste, count):** [ ] pending

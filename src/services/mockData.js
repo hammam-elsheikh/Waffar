@@ -19,3 +19,27 @@ export const MOCK_USERS = [
   { id: 'u-4', fullName: 'سارة أمين المخزن', email: 'keeper@waffer.test', password: MOCK_PASSWORD, role: ROLES.STORE_KEEPER, branchId: 'br-tanta' },
   { id: 'u-5', fullName: 'يوسف المطبخ', email: 'kitchen@waffer.test', password: MOCK_PASSWORD, role: ROLES.KITCHEN_STAFF, branchId: 'br-tanta' },
 ];
+
+/**
+ * Demo invitations (mock only). A real backend emails a signed link with a
+ * one-time token; here the tokens are fixed so the flow can be tried locally:
+ *   /accept-invite?token=invite-owner-demo
+ *   /accept-invite?token=invite-admin-demo
+ * Invites expire 7 days after they are first seeded into localStorage.
+ */
+export const MOCK_INVITES = [
+  {
+    token: 'invite-owner-demo',
+    email: 'owner2@waffer.test',
+    fullName: 'أحمد المالك الجديد',
+    role: ROLES.OWNER,
+    branchId: null,
+  },
+  {
+    token: 'invite-admin-demo',
+    email: 'admin2@waffer.test',
+    fullName: 'منى مدير النظام الجديد',
+    role: ROLES.ADMIN,
+    branchId: null,
+  },
+];

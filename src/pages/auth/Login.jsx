@@ -9,6 +9,7 @@ import PasswordField from '../../components/common/PasswordField.jsx';
 import TextField from '../../components/common/TextField.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useForm } from '../../hooks/useForm.js';
+import { SESSION_EXPIRED_FLAG } from '../../context/AuthContext.jsx';
 import { MOCK_PASSWORD } from '../../services/mockData.js';
 import { getHomePath } from '../../utils/roles.js';
 import { MESSAGES, isValidEmail } from '../../utils/validators.js';
@@ -34,7 +35,18 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const [formError, setFormError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(() => {
+    // Shown once after an automatic logout when the session expired.
+    try {
+      if (sessionStorage.getItem(SESSION_EXPIRED_FLAG)) {
+        sessionStorage.removeItem(SESSION_EXPIRED_FLAG);
+        return 'انتهت جلستك، سجّل دخولك تاني.';
+      }
+    } catch {
+      /* ignore */
+    }
+    return '';
+  });
 
   const justRegistered = Boolean(location.state?.registered);
 
@@ -99,17 +111,9 @@ export default function Login() {
           <Checkbox id="remember" name="remember" checked={values.remember} onChange={handleChange} disabled={isSubmitting}>
             فاكرني على الجهاز ده
           </Checkbox>
-          {/* UI only: the reset flow needs the backend (see TODO.md). */}
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => {
-              setFormError('');
-              setNotice('استرجاع كلمة المرور هيشتغل أول ما نربط النظام بالـ Backend.');
-            }}
-          >
+          <Link className="link" to="/forgot-password">
             نسيت كلمة المرور؟
-          </button>
+          </Link>
         </div>
 
         <Button type="submit" block loading={isSubmitting}>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import Button from '../../components/common/Button.jsx';
 import Logo from '../../components/common/Logo.jsx';
@@ -41,6 +41,9 @@ export default function SessionPlaceholder() {
           </div>
         </dl>
         <p className="field__hint">صفحة مؤقتة لحد ما نبني لوحات التحكم.</p>
+        <Link className="btn btn--primary btn--block" to="/profile">
+          ملفي الشخصي
+        </Link>
         <Button variant="outline" block loading={busy} onClick={onLogout}>
           <LogOut size={18} aria-hidden="true" /> تسجيل الخروج
         </Button>
