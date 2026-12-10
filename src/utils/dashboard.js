@@ -66,6 +66,43 @@ export function wasteTotal(records) {
   return records.reduce((sum, r) => sum + r.qty * r.unitCost, 0);
 }
 
+/** Gross waste up to this value auto-approves; above it needs manager review. */
+export const WASTE_AUTO_APPROVE_LIMIT = 500;
+
+/** Status labels + pill tones for waste records (mirror the backend enums). */
+export const WASTE_STATUS_META = Object.freeze({
+  pending: { label: 'مستني مراجعة', tone: 'warning' },
+  approved: { label: 'معتمد', tone: 'ok' },
+  rejected: { label: 'مرفوض', tone: 'error' },
+});
+
+/** Status labels + pill tones for stock counts (mirror the backend enums). */
+export const COUNT_STATUS_META = Object.freeze({
+  draft: { label: 'مسودة', tone: 'warning' },
+  pending_approval: { label: 'مستني اعتماد', tone: 'warning' },
+  approved: { label: 'معتمد', tone: 'ok' },
+});
+
+/**
+ * Variance of one count item — same math as the backend
+ * (`VarianceSnapshot::calculate`): difference = counted − theoretical;
+ * flagged when |difference/theoretical| > 3% (exactly 3% does not flag).
+ */
+export const VARIANCE_TOLERANCE = 0.03;
+
+export function varianceFor(theoretical, counted) {
+  const difference = Math.round((counted - theoretical) * 1000) / 1000;
+  if (theoretical > 0) {
+    const ratio = difference / theoretical;
+    return {
+      difference,
+      differencePct: Math.round(ratio * 100 * 100) / 100,
+      exceedsTolerance: Math.abs(ratio) > VARIANCE_TOLERANCE,
+    };
+  }
+  return { difference, differencePct: null, exceedsTolerance: difference !== 0 };
+}
+
 /** "صباح الخير" before noon, "مساء الخير" after. */
 export function dayGreeting() {
   return new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير';

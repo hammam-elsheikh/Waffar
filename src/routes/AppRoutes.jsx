@@ -16,6 +16,10 @@ import { ManagerDashboard } from '../pages/dashboard/ManagerDashboard.jsx';
 import { KeeperDashboard } from '../pages/dashboard/KeeperDashboard.jsx';
 import { KitchenDashboard } from '../pages/dashboard/KitchenDashboard.jsx';
 import { InventoryPage } from '../pages/app/Inventory.jsx';
+import { WastePage } from '../pages/app/Waste.jsx';
+import { WasteForm } from '../pages/app/WasteForm.jsx';
+import { StockCountsPage } from '../pages/app/StockCounts.jsx';
+import { StockCountForm } from '../pages/app/StockCountForm.jsx';
 import { ComingSoon } from '../pages/ComingSoon.jsx';
 import { ROLES } from '../utils/roles.js';
 
@@ -77,11 +81,40 @@ export default function AppRoutes() {
           <Route path="/inventory" element={<InventoryPage />} />
           <Route path="/purchases" element={<ComingSoon title="المشتريات" phase={3} description="طلبات الشراء والموردين والاستلام." />} />
           <Route path="/menu" element={<ComingSoon title="المنيو" phase={4} description="الأطباق والوصفات وتكلفة كل طبق." />} />
-          <Route path="/waste" element={<ComingSoon title="الهدر والتقارير" phase={3} description="سجل الهدر ومراجعة الهدر الجسيم والتقارير." />} />
+          <Route
+            path="/waste"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.BRANCH_MANAGER, ROLES.STORE_KEEPER, ROLES.KITCHEN_STAFF]}>
+                <WastePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/waste/new"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.BRANCH_MANAGER, ROLES.STORE_KEEPER, ROLES.KITCHEN_STAFF]}>
+                <WasteForm />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/stock-counts"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.BRANCH_MANAGER, ROLES.STORE_KEEPER]}>
+                <StockCountsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/stock-count/new"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.STORE_KEEPER]}>
+                <StockCountForm />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/settings" element={<ComingSoon title="الإعدادات" phase={5} description="إعدادات الفروع والحدود والإشعارات." />} />
           <Route path="/receiving" element={<ComingSoon title="استلام بضاعة" phase={3} description="استلام طلب شراء وتسجيل الدفعات بتواريخ الصلاحية." />} />
-          <Route path="/waste/new" element={<ComingSoon title="تسجيل هدر" phase={3} description="تسجيل هدر خامة مع السبب والكمية." />} />
-          <Route path="/stock-count/new" element={<ComingSoon title="بدء جرد" phase={3} description="جرد المخزن ومقارنة الفعلي بالنظري." />} />
         </Route>
       </Route>
 

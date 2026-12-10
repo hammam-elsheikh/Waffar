@@ -324,10 +324,10 @@ class InventoryService
         return $receipt->load(['items.ingredient', 'items.batch', 'supplier', 'branch']);
     }
 
-    /** Next PO number in the PO-#### sequence (max + 1). */
+    /** Next PO number in the PO-#### sequence (max + 1, counting trashed rows so a deleted order's number is never reused). */
     private function nextOrderNumber(): string
     {
-        $max = PurchaseOrder::query()
+        $max = PurchaseOrder::withTrashed()
             ->where('number', 'like', 'PO-%')
             ->get()
             ->map(fn (PurchaseOrder $order) => (int) ltrim(substr($order->number, 3), '0'))

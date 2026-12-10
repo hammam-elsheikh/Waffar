@@ -1084,3 +1084,95 @@
 .inv-card__meta strong {
   color: var(--color-text);
 }
+
+/* Page-level action row (e.g. "تسجيل هدر" above the Waste list). */
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+/* Actions inside a card (approve/reject, details, submit). */
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* Forms (log waste, start count): single column, readable width. */
+.form-grid {
+  display: grid;
+  gap: 1rem;
+  max-width: 640px;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.form-result {
+  max-width: 640px;
+  padding: 1rem 1.1rem;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.form-result h2 {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 1.1rem;
+}
+
+.form-result p {
+  margin: 0 0 0.5rem;
+  color: var(--color-text-muted);
+  line-height: 1.7;
+}
+
+.field__textarea {
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+/* Count form: one material + counted qty per row. */
+.count-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.count-row__remove {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-error);
+  cursor: pointer;
+}
+
+/* Count detail: difference column (value + tolerance flag). */
+.count-diff {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.diff--neg {
+  color: var(--color-error);
+}
+
+.diff--pos {
+  color: var(--color-primary);
+}

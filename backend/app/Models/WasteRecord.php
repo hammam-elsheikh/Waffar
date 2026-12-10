@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\WasteStatus;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class WasteRecord extends Model
+{
+    use SoftDeletes;
+
+    /** Waste records use stable string ids ('w-01', ...) matching the frontend mock. */
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
+    /**
+     * Gross waste at or below this value (EGP) is auto-approved at log
+     * time; anything above it waits for a manager/owner review (spec §10).
+     */
+    public const AUTO_APPROVE_LIMIT = 500.00;
+
+    protected $fillable = [
+        'id', 'branch_id', 'ingredient_id', 'reason_id', 'qty', 'unit_cost',
+        'gross_value', 'status', 'recorded_by', 'reviewed_by', 'reviewed_at',
+        'review_notes', 'deducted_at', 'notes',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'qty' => 'float',
+            'unit_cost' => 'float',
+            'gross_value' => 'float',
+            'status' => WasteStatus::class,
+            'reviewed_at' => 'datetime',
+            'deducted_at' => 'datetime',
+        ];
+    }
+
+    /** Gross value above the limit needs a manager/owner review. Pure rule. */
+    public function requiresReview(): bool
+    {
+        return $this->gross_value > self::AUTO_APPROVE_LIMIT;
+    }
+
+    public function canBeReviewed(): bool
+    {
+        return $this->status->canBeReviewed();
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    public function ingredient(): BelongsTo
+    {
+        return $this->belongsTo(Ingredient::class);
+    }
+
+    public function reason(): BelongsTo
+    {
+        return $this->belongsTo(WasteReason::class, 'reason_id');
+    }
+
+    public function recordedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    public function reviewedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+}

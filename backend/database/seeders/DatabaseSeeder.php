@@ -18,6 +18,9 @@ class DatabaseSeeder extends Seeder
             IngredientSeeder::class,
             PurchaseOrderSeeder::class,
             InventorySeeder::class,
+            WasteReasonSeeder::class,
+            WasteRecordSeeder::class,
+            StockCountSeeder::class,
         ]);
     }
 }

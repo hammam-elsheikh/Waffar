@@ -192,6 +192,44 @@ class StockService
     }
 
     /**
+     * Weighted-average FEFO cost of a quantity, without deducting anything.
+     * Waste records store this as their unit cost at log time. Throws a
+     * 422 when the branch does not hold enough stock.
+     */
+    public function fefoUnitCost(Ingredient $ingredient, string $branchId, float $quantity): float
+    {
+        if ($quantity <= 0) {
+            throw ValidationException::withMessages([
+                'qty' => 'الكمية لازم تكون أكبر من صفر.',
+            ]);
+        }
+
+        $batches = $this->batchesForIngredient($ingredient->id, $branchId);
+        $available = $batches->sum('qty_remaining');
+
+        if ($available < $quantity) {
+            throw ValidationException::withMessages([
+                'qty' => "المخزون المتاح من {$ingredient->name} ({$available}) أقل من الكمية المطلوبة ({$quantity}).",
+            ]);
+        }
+
+        $remaining = $quantity;
+        $totalCost = 0.0;
+
+        foreach ($batches as $batch) {
+            if ($remaining <= 0) {
+                break;
+            }
+
+            $take = min($batch->qty_remaining, $remaining);
+            $totalCost += $take * $batch->unit_cost;
+            $remaining -= $take;
+        }
+
+        return round($totalCost / $quantity, 2);
+    }
+
+    /**
      * Deduct a quantity FEFO (earliest expiry first). One movement row per
      * batch touched; the whole deduction is one transaction. Throws a 422
      * when the branch does not hold enough stock.

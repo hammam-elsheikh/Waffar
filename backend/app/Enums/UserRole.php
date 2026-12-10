@@ -60,6 +60,15 @@ enum UserRole: string
         return $this !== self::KitchenStaff;
     }
 
+    /**
+     * Who may review waste (approve/reject) and approve stock counts:
+     * the owner and branch managers only.
+     */
+    public function canReview(): bool
+    {
+        return in_array($this, [self::Owner, self::BranchManager], true);
+    }
+
     /** @return list<string> */
     public static function publicRegistrationValues(): array
     {

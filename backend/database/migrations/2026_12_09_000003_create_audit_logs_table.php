@@ -16,7 +16,9 @@ return new class extends Migration
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->string('action');
             $table->string('subject_type')->nullable();
-            $table->unsignedBigInteger('subject_id')->nullable();
+            // Subjects can be string ids ('m-chicken', 'w-20', 'sc-89') as
+            // well as integers — this must be a string column, not an int.
+            $table->string('subject_id')->nullable();
             $table->json('metadata')->nullable();
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();

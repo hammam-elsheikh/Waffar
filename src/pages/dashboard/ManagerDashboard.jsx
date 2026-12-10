@@ -161,7 +161,7 @@ export function ManagerDashboard() {
                         {c.itemsCount} أصناف · الفرق الكلي {c.totalDiffKg} كجم
                       </span>
                     </span>
-                    <Link className="link" to="/stock-count/new">
+                    <Link className="link" to="/stock-counts">
                       مراجعة
                     </Link>
                   </li>

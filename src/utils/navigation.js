@@ -14,6 +14,7 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'purchases', label: 'المشتريات', icon: ShoppingCart, to: () => '/purchases', module: MODULES.PURCHASE_ORDERS },
   { id: 'menu', label: 'المنيو', icon: UtensilsCrossed, to: () => '/menu', module: MODULES.MENU_ITEMS },
   { id: 'waste', label: 'الهدر والتقارير', icon: Trash2, to: () => '/waste', module: MODULES.WASTE_LOG },
+  { id: 'counts', label: 'الجرد', icon: ClipboardList, to: () => '/stock-counts', module: MODULES.STOCK_COUNT },
   { id: 'settings', label: 'الإعدادات', icon: Settings, to: () => '/settings', module: MODULES.SETTINGS },
 ]);
 

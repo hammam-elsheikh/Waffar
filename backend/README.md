@@ -94,6 +94,48 @@ server-side).
 | GET/POST | `/api/receipts?branch_id=` | Creates one batch per item + movements; linked orders move to partially_received / received |
 | GET | `/api/receipts/{id}` | |
 
+### Waste & counts (Phase 3)
+
+All endpoints need a session; `?branch_id=` scopes the read the same way
+as inventory (owner/admin may pass `all`; anyone else asking for another
+branch — or `all` — gets 403). Kitchen staff receive no prices/costs
+anywhere (`unit_cost`, `gross_value`, `total_value` are stripped
+server-side).
+
+Waste is logged by anyone (kitchen staff record it too) — the unit cost is
+always derived server-side from FEFO batches, the request never carries a
+price. Gross waste at or below **500 EGP** auto-approves at log time and
+deducts stock right away; above 500 EGP it stays `pending` until an owner
+or branch manager approves (`waste.review` gate) or rejects it. A rejected
+record deducts nothing. Stock is deducted FEFO, one movement row per batch.
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| GET | `/api/waste-reasons` | The 5 reasons: expired, damaged, overproduction, prep_error, customer_return |
+| GET | `/api/waste?branch_id=&status=&reason_id=&ingredient_id=` | List + `records_count` + `total_value` (seeded: 19 records, 14,090 EGP) |
+| POST | `/api/waste` | Log waste; auto-approves ≤ 500 EGP, otherwise `pending` |
+| GET | `/api/waste/{id}` | |
+| POST | `/api/waste/{id}/approve` | Owner/manager only; deducts the stock |
+| POST | `/api/waste/{id}/reject` | Owner/manager only; deducts nothing |
+
+A stock count is a draft until it is submitted, then it waits for an
+owner/manager approval (`count.approve` gate). Drafts and pending counts
+never touch stock. Approval adjusts each item to the counted quantity —
+a shortage deducts FEFO, a surplus opens an adjustment batch at the
+default cost — and stores one `variance_snapshots` row per item
+(theoretical stock, counted qty, difference, whether it exceeds the 3%
+tolerance). Before approval the same variance is shown as a live preview.
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| GET | `/api/stock-counts?branch_id=&status=` | List with items + preview/final variance |
+| POST | `/api/stock-counts` | Draft with items; number auto-assigned (`SC-##`) |
+| GET | `/api/stock-counts/{id}` | |
+| PUT | `/api/stock-counts/{id}` | Draft only — items are replaced wholesale |
+| DELETE | `/api/stock-counts/{id}` | Draft only |
+| POST | `/api/stock-counts/{id}/submit` | draft → pending_approval |
+| POST | `/api/stock-counts/{id}/approve` | Owner/manager only; adjusts stock + writes snapshots |
+
 Writes need the `inventory.manage` ability (everyone except kitchen
 staff). Stock is always computed from batches — no stored quantity exists
 that could drift; consumption deducts FEFO (earliest expiry first) and
@@ -112,24 +154,30 @@ In dev, mail uses the `log` driver — the reset link is in
 php artisan test            # feature + unit tests, sqlite :memory:
 ```
 
-Every endpoint has feature tests (see `tests/Feature/Auth/` and
-`tests/Feature/Inventory/`); every pure stock rule has a unit test
-(`tests/Unit/StockServiceTest.php`). A change without its test is
-unfinished.
+Every endpoint has feature tests (see `tests/Feature/Auth/`,
+`tests/Feature/Inventory/` and `tests/Feature/Waste/`); every pure rule
+has a unit test (`tests/Unit/StockServiceTest.php`,
+`tests/Unit/WasteApprovalTest.php`, `tests/Unit/VarianceCalculationTest.php`).
+A change without its test is unfinished.
 
 ## Structure (clean code)
 
 - **Thin controllers** (`app/Http/Controllers/Api/`) — HTTP only.
 - **Services** (`app/Services/`) — business rules (`AuthService`,
   `AuditLogger`, `StockService` (FEFO, expiry, par levels),
-  `InventoryService` (catalog, purchase orders, receipts), `BranchScope`).
-- **Form Requests** (`app/Http/Requests/Auth/`, `.../Inventory/`) —
+  `InventoryService` (catalog, purchase orders, receipts),
+  `WasteService` (log/approve/reject, 500 EGP auto-approve rule),
+  `CountService` (counts, submit/approve, variance snapshots),
+  `BranchScope`).
+- **Form Requests** (`app/Http/Requests/Auth/`, `.../Inventory/`,
+  `.../Waste/`, `.../Counts/`) —
   validation, Arabic messages; writes authorize via the
-  `inventory.manage` gate (everyone except kitchen staff).
+  `inventory.manage` gate (everyone except kitchen staff) and review
+  actions via `waste.review` / `count.approve` (owner + branch manager).
 - **API Resources** (`app/Http/Resources/`) — response shapes; money fields
   are stripped for kitchen staff here, server-side.
 - **Enums** `App\Enums\UserRole` (role capabilities), `PurchaseOrderStatus`,
-  `MovementType` — single sources of truth.
+  `MovementType`, `WasteStatus`, `CountStatus` — single sources of truth.
 - **Models** — data + relations only. No queries in controllers.
 - Standing rules: SOLID, small single-responsibility units, meaningful
   names, no magic numbers, no duplication, PSR-12, no dead code
@@ -145,7 +193,14 @@ unfinished.
   branch scope on every query (403 cross-branch); kitchen gets no
   prices/costs server-side; seeders mirror the frontend mock (12 materials,
   21 batches, 4 suppliers, 4 POs — Tanta 18,610 EGP, all 29,692 EGP).
-- [ ] Phase 3 — Waste & counts
+- [x] **Phase 3 — Waste & counts**: waste reasons/records, stock counts +
+  count items, variance snapshots; 500 EGP auto-approve rule with
+  manager/owner review (approve/reject); counts draft → submit → approve,
+  approval adjusts stock (FEFO shortage / adjustment-batch surplus) and
+  stores variance snapshots at 3% tolerance; branch scope on every query;
+  kitchen gets no prices/costs server-side; seeders mirror the frontend
+  mock (19 waste records, 14,090 EGP, w-07 pending; 3 counts SC-86/87/88).
+  126 tests pass (480 assertions), verified live against MySQL.
 - [ ] Phase 4 — Sales, recipes, reports
 - [ ] Phase 5 — AI, admin, launch
 

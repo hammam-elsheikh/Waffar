@@ -10,9 +10,12 @@ use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\PurchaseOrderController;
 use App\Http\Controllers\Api\ReceiptController;
+use App\Http\Controllers\Api\StockCountController;
 use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\UnitController;
 use App\Http\Controllers\Api\UnitConversionController;
+use App\Http\Controllers\Api\WasteController;
+use App\Http\Controllers\Api\WasteReasonController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -62,4 +65,15 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('purchase-orders/{purchaseOrder}/send', [PurchaseOrderController::class, 'send']);
 
     Route::apiResource('receipts', ReceiptController::class)->only(['index', 'show', 'store']);
+
+    Route::get('waste-reasons', [WasteReasonController::class, 'index']);
+
+    Route::apiResource('waste', WasteController::class)->only(['index', 'show', 'store'])
+        ->parameters(['waste' => 'wasteRecord']);
+    Route::post('waste/{wasteRecord}/approve', [WasteController::class, 'approve']);
+    Route::post('waste/{wasteRecord}/reject', [WasteController::class, 'reject']);
+
+    Route::apiResource('stock-counts', StockCountController::class);
+    Route::post('stock-counts/{stockCount}/submit', [StockCountController::class, 'submit']);
+    Route::post('stock-counts/{stockCount}/approve', [StockCountController::class, 'approve']);
 });
