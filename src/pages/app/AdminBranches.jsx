@@ -3,16 +3,21 @@ import { Link } from 'react-router-dom';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth.js';
 import { deleteBranch, getBranches } from '../../services/adminService.js';
+import { ACTIONS, MODULES, can } from '../../utils/permissions.js';
 import Button from '../../components/common/Button.jsx';
 import Alert from '../../components/common/Alert.jsx';
 
 /**
- * Admin branches list (owner/admin only — the backend 403s every other role).
+ * Admin branches list. Reads are owner/admin/manager (matrix VIEW); writes
+ * are owner/admin only — the create/edit/delete buttons hide for managers.
  * Delete is refused with 422 while the branch still has users, stock
  * batches, or open purchase orders; the server's message is shown.
  */
 export function AdminBranchesPage() {
   const { user } = useAuth();
+  const canCreate = can(user?.role, MODULES.BRANCHES, ACTIONS.CREATE);
+  const canUpdate = can(user?.role, MODULES.BRANCHES, ACTIONS.UPDATE);
+  const canDelete = can(user?.role, MODULES.BRANCHES, ACTIONS.DELETE);
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -58,9 +63,11 @@ export function AdminBranchesPage() {
       </div>
 
       <div className="page-actions">
-        <Link className="btn btn--primary" to="/admin/branches/new">
-          <Plus size={20} aria-hidden="true" /> فرع جديد
-        </Link>
+        {canCreate && (
+          <Link className="btn btn--primary" to="/admin/branches/new">
+            <Plus size={20} aria-hidden="true" /> فرع جديد
+          </Link>
+        )}
       </div>
 
       {error && (
@@ -94,10 +101,12 @@ export function AdminBranchesPage() {
                   <td>{b.name}</td>
                   <td>
                     <div className="card-actions">
-                      <Link className="btn btn--secondary" to={`/admin/branches/${b.id}/edit`} aria-label={`تعديل ${b.name}`}>
-                        <Pencil size={18} aria-hidden="true" /> تعديل
-                      </Link>
-                      {confirmDeleteId === b.id ? (
+                      {canUpdate && (
+                        <Link className="btn btn--secondary" to={`/admin/branches/${b.id}/edit`} aria-label={`تعديل ${b.name}`}>
+                          <Pencil size={18} aria-hidden="true" /> تعديل
+                        </Link>
+                      )}
+                      {canDelete && (confirmDeleteId === b.id ? (
                         <>
                           <Button
                             variant="danger"
@@ -114,7 +123,7 @@ export function AdminBranchesPage() {
                         <Button variant="danger" onClick={() => setConfirmDeleteId(b.id)}>
                           <Trash2 size={18} aria-hidden="true" /> حذف
                         </Button>
-                      )}
+                      ))}
                     </div>
                   </td>
                 </tr>

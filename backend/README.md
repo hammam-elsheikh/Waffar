@@ -228,8 +228,9 @@ In dev, mail uses the `log` driver — the reset link is in
 
 ### Admin (Phase 5)
 
-Owner + system admin only (`admin.manage` gate; kitchen and branch roles
-get 403 on every `/admin/*` route).
+Writes are owner + system admin only (`admin.manage` gate). Reads are
+owner + admin + branch manager (`admin.view` gate), branch-scoped for
+managers; keeper and kitchen get 403 on every `/admin/*` route.
 
 | Method | Endpoint | Notes |
 |---|---|---|

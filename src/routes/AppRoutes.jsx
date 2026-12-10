@@ -206,15 +206,14 @@ export default function AppRoutes() {
               </ProtectedRoute>
             }
           />
-          {/* Admin (Phase 5): owner + system admin only. The backend
-              `admin.manage` gate 403s every other role on /admin/*, so the
-              route guards match the backend — the permission matrix still
-              gives manager VIEW on these modules, which is a known mismatch
-              (see TODO §B5e): a manager sees the nav items but lands on /403. */}
+          {/* Admin (Phase 5): reads are owner/admin/manager (the matrix
+              gives manager VIEW on these modules; the backend `admin.view`
+              gate enforces the same, branch-scoped). Writes stay
+              owner/admin only — the new/edit form routes below. */}
           <Route
             path="/admin/users"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN]}>
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN, ROLES.BRANCH_MANAGER]}>
                 <AdminUsersPage />
               </ProtectedRoute>
             }
@@ -238,7 +237,7 @@ export default function AppRoutes() {
           <Route
             path="/admin/branches"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN]}>
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN, ROLES.BRANCH_MANAGER]}>
                 <AdminBranchesPage />
               </ProtectedRoute>
             }
@@ -262,7 +261,7 @@ export default function AppRoutes() {
           <Route
             path="/admin/settings"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN]}>
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN, ROLES.BRANCH_MANAGER]}>
                 <AdminSettingsPage />
               </ProtectedRoute>
             }
@@ -270,7 +269,7 @@ export default function AppRoutes() {
           <Route
             path="/admin/audit-log"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN]}>
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN, ROLES.BRANCH_MANAGER]}>
                 <AdminAuditLogPage />
               </ProtectedRoute>
             }

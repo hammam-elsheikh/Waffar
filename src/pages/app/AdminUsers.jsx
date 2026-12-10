@@ -4,6 +4,7 @@ import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth.js';
 import { deleteUser, getUsers } from '../../services/adminService.js';
 import { ROLE_META, ROLES } from '../../utils/roles.js';
+import { ACTIONS, MODULES, can } from '../../utils/permissions.js';
 import { countOwners, isLastOwner } from '../../utils/admin.js';
 import TextField from '../../components/common/TextField.jsx';
 import SelectField from '../../components/common/SelectField.jsx';
@@ -11,13 +12,17 @@ import Button from '../../components/common/Button.jsx';
 import Alert from '../../components/common/Alert.jsx';
 
 /**
- * Admin users list (owner/admin only — the backend 403s every other role).
+ * Admin users list. Reads are owner/admin/manager (matrix VIEW); writes
+ * are owner/admin only — the create/edit/delete buttons hide for managers.
  * Delete is refused for your own account and for the last owner; the reason
  * is shown next to the disabled button, and a server refusal is surfaced
  * as an alert too.
  */
 export function AdminUsersPage() {
   const { user } = useAuth();
+  const canCreate = can(user?.role, MODULES.USERS, ACTIONS.CREATE);
+  const canUpdate = can(user?.role, MODULES.USERS, ACTIONS.UPDATE);
+  const canDelete = can(user?.role, MODULES.USERS, ACTIONS.DELETE);
   const [users, setUsers] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [page, setPage] = useState(1);
@@ -90,9 +95,11 @@ export function AdminUsersPage() {
       </div>
 
       <div className="page-actions">
-        <Link className="btn btn--primary" to="/admin/users/new">
-          <Plus size={20} aria-hidden="true" /> مستخدم جديد
-        </Link>
+        {canCreate && (
+          <Link className="btn btn--primary" to="/admin/users/new">
+            <Plus size={20} aria-hidden="true" /> مستخدم جديد
+          </Link>
+        )}
       </div>
 
       {error && (
@@ -155,10 +162,12 @@ export function AdminUsersPage() {
                     <td>{u.branchName ?? '—'}</td>
                     <td>
                       <div className="card-actions">
-                        <Link className="btn btn--secondary" to={`/admin/users/${u.id}/edit`} aria-label={`تعديل ${u.fullName}`}>
-                          <Pencil size={18} aria-hidden="true" /> تعديل
-                        </Link>
-                        {confirmDeleteId === u.id ? (
+                        {canUpdate && (
+                          <Link className="btn btn--secondary" to={`/admin/users/${u.id}/edit`} aria-label={`تعديل ${u.fullName}`}>
+                            <Pencil size={18} aria-hidden="true" /> تعديل
+                          </Link>
+                        )}
+                        {canDelete && (confirmDeleteId === u.id ? (
                           <>
                             <Button
                               variant="danger"
@@ -180,7 +189,7 @@ export function AdminUsersPage() {
                           >
                             <Trash2 size={18} aria-hidden="true" /> حذف
                           </Button>
-                        )}
+                        ))}
                       </div>
                       {disabledReason && <p className="field__hint">{disabledReason}</p>}
                     </td>
