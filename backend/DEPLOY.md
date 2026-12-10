@@ -151,10 +151,22 @@ manually (`railway run --service API php artisan waffar:backup`).
 
 New Vercel project from the same GitHub repo, root directory = repo root,
 framework Vite, build command `npm run build`, output directory `dist`,
-environment variable `VITE_API_URL` = the API service's public Railway
-domain (set before the build — it is baked in at build time). After the
-Vercel URL is known, set `FRONTEND_URL` and `SANCTUM_STATEFUL_DOMAINS` in
-Railway to match it and redeploy the API service.
+environment variable `VITE_API_URL` = the frontend's own origin
+(`https://waffar-pink.vercel.app`). The API is reached through the
+`vercel.json` rewrites (`/api/*` and `/sanctum/*` proxy to the Railway API),
+so from the browser's view the API is same-origin — that is what makes
+Sanctum's cookie auth work.
+
+Why the proxy: Sanctum's CSRF token travels as the `XSRF-TOKEN` cookie, and
+the frontend's HTTP client reads it from `document.cookie` to send the
+`X-XSRF-TOKEN` header. A page on `*.vercel.app` cannot read a cookie set by
+`*.up.railway.app`, so calling the Railway API directly from the browser
+always failed login with 419 (curl worked only because the token was set by
+hand). With the proxy the cookies are set on the Vercel origin itself, the
+page can read the token, and login works. Do not point `VITE_API_URL` back
+at the Railway domain — the 419 comes back with it. After the Vercel URL is
+known, set `FRONTEND_URL` and `SANCTUM_STATEFUL_DOMAINS` in Railway to
+match it and redeploy the API service.
 
 ## After the first deploy
 
