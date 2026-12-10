@@ -76,6 +76,18 @@ class StockService
             ? 'كل الفروع'
             : Branch::find($branchId)?->name ?? '';
 
+        // All in-scope batches in ONE query (same filters/order as
+        // batchesForIngredient), grouped per ingredient — the summary used
+        // to run one batch query per material.
+        $batchesByIngredient = InventoryBatch::query()
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->where('qty_remaining', '>', 0)
+            ->orderBy('expiry_date')
+            ->orderBy('received_at')
+            ->with(['branch', 'supplier'])
+            ->get()
+            ->groupBy('ingredient_id');
+
         $materials = Ingredient::query()
             ->with(['category', 'baseUnit'])
             ->whereHas('batches', function ($query) use ($branchId) {
@@ -84,9 +96,8 @@ class StockService
             })
             ->orderBy('name')
             ->get()
-            ->map(function (Ingredient $ingredient) use ($branchId) {
-                $batches = $this->batchesForIngredient($ingredient->id, $branchId)
-                    ->loadMissing(['branch', 'supplier']);
+            ->map(function (Ingredient $ingredient) use ($batchesByIngredient) {
+                $batches = $batchesByIngredient->get($ingredient->id, collect());
                 $stock = $batches->sum('qty_remaining');
                 $value = $batches->sum(fn (InventoryBatch $batch) => $batch->qty_remaining * $batch->unit_cost);
 

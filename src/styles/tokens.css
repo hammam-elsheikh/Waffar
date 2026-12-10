@@ -22,6 +22,10 @@
   --weight-semibold: 600;
   --weight-heavy: 800;
 
+  /* Root font size — every text size in the app is in rem, so this scales
+     all of it at once. 112.5% = 18px base (was the browser default 16px). */
+  --font-size-root: 112.5%;
+
   --radius-md: 14px;
   --radius-lg: 22px;
   --control-height: 48px; /* brand rule: controls are at least 44px */

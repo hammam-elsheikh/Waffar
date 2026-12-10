@@ -7,7 +7,6 @@ use App\Http\Requests\Menu\DishCostRequest;
 use App\Http\Requests\Menu\StoreMenuItemRequest;
 use App\Http\Requests\Menu\StoreRecipeRequest;
 use App\Http\Requests\Menu\UpdateMenuItemRequest;
-use App\Http\Requests\Concerns\RequiresMenuView;
 use App\Http\Resources\MenuItemResource;
 use App\Http\Resources\RecipeResource;
 use App\Models\MenuItem;
@@ -34,7 +33,20 @@ class MenuItemController extends Controller
 
         $items = MenuItem::query()->with('recipes')->orderBy('name')->get();
 
-        return response()->json(['menu_items' => MenuItemResource::collection($items)]);
+        $response = ['menu_items' => MenuItemResource::collection($items)];
+
+        if ($request->user()->canSeeFinancials()) {
+            $resolvedBranchId = $this->branches->resolveForRead($request->user(), $request->query('branch_id'));
+            // Dish cost needs one concrete branch; mirrors the frontend's
+            // costBranchId fallback ("all branches" → Tanta).
+            $costBranchId = $resolvedBranchId ?? $request->user()->branch_id ?? 'br-tanta';
+
+            $response['dish_costs'] = $items->mapWithKeys(
+                fn (MenuItem $item) => [$item->id => $this->recipes->dishCost($item, $costBranchId)],
+            )->all();
+        }
+
+        return response()->json($response);
     }
 
     public function show(MenuItem $menuItem, Request $request): JsonResponse

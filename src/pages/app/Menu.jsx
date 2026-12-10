@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChefHat, Pencil, Plus, Search, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useBranch } from '../../context/BranchContext.jsx';
-import { deleteMenuItem, getDishCost, getMenuItems, getRecipes } from '../../services/menuService.js';
+import { deleteMenuItem, getMenuItems, getRecipes } from '../../services/menuService.js';
 import { BRANCH_ALL } from '../../services/mockDashboardData.js';
 import { formatEGP } from '../../utils/dashboard.js';
 import { ACTIONS, can, canSeeFinancials, MODULES } from '../../utils/permissions.js';
@@ -44,20 +44,10 @@ export function MenuPage() {
     setLoading(true);
     setError(null);
     try {
-      const result = await getMenuItems(user?.role);
+      // Dish costs ride along with the list (one call for the whole page).
+      const result = await getMenuItems(user?.role, costBranchId);
       setData(result);
-      if (canSeeFinancials(user?.role)) {
-        const entries = await Promise.all(
-          result.items.map(async (item) => {
-            try {
-              return [item.id, await getDishCost(item.id, costBranchId, user?.role)];
-            } catch {
-              return [item.id, null];
-            }
-          }),
-        );
-        setCosts(Object.fromEntries(entries));
-      }
+      setCosts(result.costs ?? {});
     } catch {
       setError('تعذّر تحميل المنيو. جرّب تاني.');
     } finally {

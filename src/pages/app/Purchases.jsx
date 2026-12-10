@@ -73,22 +73,15 @@ export function PurchasesPage() {
     setLoading(true);
     setError(null);
     try {
-      // The list follows the filters; the stat cards always describe the
-      // whole branch, so they come from an unfiltered call.
-      const [orders, summaryData, materials, supplierList] = await Promise.all([
-        getPurchaseOrders(
-          {
-            branchId: activeBranchId,
-            status: statusFilter === STATUS_FILTERS.ALL ? undefined : statusFilter,
-          },
-          user?.role,
-        ),
+      // One unfiltered call serves both the list and the stat cards; the
+      // status filter applies client-side (see `visible` below).
+      const [orders, materials, supplierList] = await Promise.all([
         getPurchaseOrders({ branchId: activeBranchId }, user?.role),
         getIngredients(),
         getSuppliers(),
       ]);
       setData(orders);
-      setSummary(summaryData);
+      setSummary(orders);
       setUnits(Object.fromEntries(materials.map((m) => [m.id, m.baseUnit])));
       setSuppliers(supplierList);
       if (linkedPoId) {
@@ -110,17 +103,20 @@ export function PurchasesPage() {
     return () => {
       cancelled = true;
     };
-    // Reload when the branch or the status filter changes.
+    // Reload when the branch changes; the status filter is client-side now.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeBranchId, statusFilter]);
+  }, [activeBranchId]);
 
-  // Search filters client-side as the user types (the API has no search).
+  // Status and search filter client-side as the user types (the API has no search).
   const visible = useMemo(() => {
     if (!data) return [];
     const q = query.trim();
-    if (!q) return data.orders;
-    return data.orders.filter((o) => o.number.includes(q) || o.supplierName.includes(q));
-  }, [data, query]);
+    return data.orders.filter((o) => {
+      if (statusFilter !== STATUS_FILTERS.ALL && o.status !== statusFilter) return false;
+      if (q && !o.number.includes(q) && !o.supplierName.includes(q)) return false;
+      return true;
+    });
+  }, [data, query, statusFilter]);
 
   const handleSend = async (order) => {
     setBusyId(order.id);

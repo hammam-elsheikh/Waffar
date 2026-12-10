@@ -53,22 +53,14 @@ export function WastePage() {
     setLoading(true);
     setError(null);
     try {
-      // The list follows the filters; the stat cards always describe the
-      // whole branch, so they come from an unfiltered call.
-      const [waste, summary, reasonList] = await Promise.all([
-        getWaste(
-          {
-            branchId: activeBranchId,
-            status: statusFilter === STATUS_FILTERS.ALL ? undefined : statusFilter,
-            reasonId: reasonFilter || undefined,
-          },
-          user?.role,
-        ),
+      // One unfiltered call serves both the list and the stat cards; the
+      // status and reason filters apply client-side (see `visible` below).
+      const [waste, reasonList] = await Promise.all([
         getWaste({ branchId: activeBranchId }, user?.role),
         getWasteReasons(),
       ]);
       setData(waste);
-      setSummary(summary);
+      setSummary(waste);
       setReasons(reasonList);
     } catch {
       setError('تعذّر تحميل سجل الهدر. جرّب تاني.');
@@ -85,17 +77,21 @@ export function WastePage() {
     return () => {
       cancelled = true;
     };
-    // Reload when the branch or the filters change.
+    // Reload when the branch changes; the status/reason filters are client-side now.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeBranchId, statusFilter, reasonFilter]);
+  }, [activeBranchId]);
 
-  // Search filters client-side as the user types (the API has no name search).
+  // Status, reason, and search filter client-side as the user types (the API has no name search).
   const visible = useMemo(() => {
     if (!data) return [];
     const q = query.trim();
-    if (!q) return data.records;
-    return data.records.filter((r) => r.ingredientName.includes(q));
-  }, [data, query]);
+    return data.records.filter((r) => {
+      if (statusFilter !== STATUS_FILTERS.ALL && r.status !== statusFilter) return false;
+      if (reasonFilter && r.reasonId !== reasonFilter) return false;
+      if (q && !r.ingredientName.includes(q)) return false;
+      return true;
+    });
+  }, [data, query, statusFilter, reasonFilter]);
 
   const handleReview = async (record, action) => {
     setBusyId(record.id);

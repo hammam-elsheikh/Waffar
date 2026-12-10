@@ -6,6 +6,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  font-size: var(--font-size-root);
 }
 
 body {

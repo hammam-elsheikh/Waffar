@@ -111,6 +111,39 @@ class MenuItemTest extends TestCase
         $this->assertNotNull(MenuItem::find('d-chicken-burger'));
     }
 
+    public function test_menu_list_inlines_dish_costs_for_owner(): void
+    {
+        $response = $this->actingAs($this->owner())->getJson('/api/menu-items?branch_id=br-tanta');
+
+        $response->assertOk()->assertJsonCount(6, 'menu_items');
+        $costs = $response->json('dish_costs');
+        $this->assertCount(6, $costs);
+        $this->assertSame(41.35, $costs['d-chicken-burger']['total_cost']);
+        $this->assertTrue($costs['d-chicken-burger']['has_recipe']);
+        $this->assertSame(78.65, $costs['d-chicken-burger']['margin']);
+    }
+
+    public function test_menu_list_inlines_dish_costs_for_manager(): void
+    {
+        $response = $this->actingAs($this->manager())->getJson('/api/menu-items?branch_id=br-tanta');
+
+        $response->assertOk();
+        $this->assertSame(41.35, $response->json('dish_costs')['d-chicken-burger']['total_cost']);
+    }
+
+    public function test_kitchen_menu_list_has_no_dish_costs(): void
+    {
+        $response = $this->actingAs($this->kitchen())->getJson('/api/menu-items');
+
+        $response->assertOk()->assertJsonMissingPath('dish_costs');
+    }
+
+    public function test_manager_cannot_list_other_branch_dish_costs(): void
+    {
+        $this->actingAs($this->manager())->getJson('/api/menu-items?branch_id=br-mahalla')
+            ->assertForbidden();
+    }
+
     public function test_dish_cost_endpoint_returns_fefo_cost(): void
     {
         $response = $this->actingAs($this->manager())

@@ -132,11 +132,16 @@ function toPageRecipe(r) {
   };
 }
 
-async function getMenuItemsMock(role) {
+async function getMenuItemsMock(role, branchId) {
   await delay();
   const showMoney = canSeeFinancials(role);
   const items = getMockItems().map((m) => toPageItem(m, showMoney));
-  return { items, itemsCount: items.length, showMoney };
+  // Dish costs ride along with the list now (one call instead of one
+  // per dish); the shape matches the API's mapped dish_costs.
+  const costs = showMoney
+    ? Object.fromEntries(items.map((m) => [m.id, dishCostMock(m.id, branchId)]))
+    : {};
+  return { items, itemsCount: items.length, showMoney, costs };
 }
 
 async function getMenuItemMock(id, role) {
@@ -280,11 +285,20 @@ function mapDishCost(d) {
   };
 }
 
-async function getMenuItemsApi(role) {
-  const data = await apiRequest({ method: 'get', url: '/api/menu-items' });
+async function getMenuItemsApi(role, branchId) {
+  const data = await apiRequest({
+    method: 'get',
+    url: '/api/menu-items',
+    params: branchId ? { branch_id: branchId } : {},
+  });
   const showMoney = canSeeFinancials(role);
   const items = (data.menu_items ?? []).map((m) => mapItem(m, showMoney));
-  return { items, itemsCount: items.length, showMoney };
+  // Dish costs come inlined with the list (one call instead of one per
+  // dish); kitchen never receives the dish_costs key from the server.
+  const costs = Object.fromEntries(
+    Object.entries(data.dish_costs ?? {}).map(([id, d]) => [id, mapDishCost(d)]),
+  );
+  return { items, itemsCount: items.length, showMoney, costs };
 }
 
 async function getMenuItemApi(id, role) {
@@ -348,8 +362,8 @@ async function createRecipeApi(menuItemId, items, role) {
   return mapRecipe(data.recipe);
 }
 
-export async function getMenuItems(role) {
-  return API_URL ? getMenuItemsApi(role) : getMenuItemsMock(role);
+export async function getMenuItems(role, branchId) {
+  return API_URL ? getMenuItemsApi(role, branchId) : getMenuItemsMock(role, branchId);
 }
 
 export async function getMenuItem(id, role) {
