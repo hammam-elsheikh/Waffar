@@ -14,21 +14,23 @@
  * - Failures are mapped to `AuthError` with the same shape the mock service
  *   uses, so pages never change when the backend is connected.
  */
-import axios from 'axios';
-import { AUTH_ERROR, AuthError } from '../authErrors.js';
+import axios from "axios";
+import { AUTH_ERROR, AuthError } from "../authErrors.js";
 
-export const API_URL = import.meta.env.VITE_API_URL ?? '';
+export const API_URL = import.meta.env.VITE_API_URL ?? "";
 
 export const api = axios.create({
   baseURL: API_URL,
   withCredentials: true,
-  headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+  withXSRFToken: true,
+
+  headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
 });
 
 let csrfPromise = null;
 export function ensureCsrf() {
   if (!csrfPromise) {
-    csrfPromise = api.get('/sanctum/csrf-cookie').catch((err) => {
+    csrfPromise = api.get("/sanctum/csrf-cookie").catch((err) => {
       csrfPromise = null;
       throw err;
     });
@@ -38,10 +40,10 @@ export function ensureCsrf() {
 
 /** Map Laravel's snake_case 422 field errors to the frontend's camelCase names. */
 const FIELD_MAP = Object.freeze({
-  full_name: 'fullName',
-  current_password: 'currentPassword',
-  password_confirmation: 'confirmPassword',
-  branch_id: 'branchId',
+  full_name: "fullName",
+  current_password: "currentPassword",
+  password_confirmation: "confirmPassword",
+  branch_id: "branchId",
 });
 
 function mapFields(errors = {}) {
@@ -55,29 +57,51 @@ function mapFields(errors = {}) {
 
 function toAuthError(err) {
   if (!err.response) {
-    return new AuthError(AUTH_ERROR.NETWORK, 'مقدرناش نوصل للسيرفر. اتأكد من النت وحاول تاني.');
+    return new AuthError(
+      AUTH_ERROR.NETWORK,
+      "مقدرناش نوصل للسيرفر. اتأكد من النت وحاول تاني.",
+    );
   }
   const { status, data } = err.response;
   const message = data?.message;
   switch (status) {
     case 401:
-      return new AuthError(AUTH_ERROR.UNAUTHORIZED, message || 'جلستك انتهت. سجّل دخولك تاني.');
+      return new AuthError(
+        AUTH_ERROR.UNAUTHORIZED,
+        message || "جلستك انتهت. سجّل دخولك تاني.",
+      );
     case 403:
-      return new AuthError(AUTH_ERROR.FORBIDDEN, message || 'معندكش صلاحية للعملية دي.');
+      return new AuthError(
+        AUTH_ERROR.FORBIDDEN,
+        message || "معندكش صلاحية للعملية دي.",
+      );
     case 404:
-      return new AuthError(AUTH_ERROR.TOKEN_INVALID, message || 'الرابط ده مش صحيح.');
+      return new AuthError(
+        AUTH_ERROR.TOKEN_INVALID,
+        message || "الرابط ده مش صحيح.",
+      );
     case 409:
-      return new AuthError(AUTH_ERROR.EMAIL_TAKEN, message || 'البريد ده مسجّل قبل كده.', mapFields(data?.errors));
+      return new AuthError(
+        AUTH_ERROR.EMAIL_TAKEN,
+        message || "البريد ده مسجّل قبل كده.",
+        mapFields(data?.errors),
+      );
     case 410:
-      return new AuthError(AUTH_ERROR.TOKEN_EXPIRED, message || 'الرابط ده انتهت صلاحيته. اطلب رابط جديد.');
+      return new AuthError(
+        AUTH_ERROR.TOKEN_EXPIRED,
+        message || "الرابط ده انتهت صلاحيته. اطلب رابط جديد.",
+      );
     case 422:
       return new AuthError(
         AUTH_ERROR.VALIDATION,
-        message || 'راجع البيانات المدخلة وحاول تاني.',
+        message || "راجع البيانات المدخلة وحاول تاني.",
         mapFields(data?.errors),
       );
     default:
-      return new AuthError(AUTH_ERROR.UNKNOWN, message || 'حصلت مشكلة غير متوقعة. حاول تاني.');
+      return new AuthError(
+        AUTH_ERROR.UNKNOWN,
+        message || "حصلت مشكلة غير متوقعة. حاول تاني.",
+      );
   }
 }
 
@@ -98,7 +122,7 @@ export async function apiRequest(config, { needsCsrf = false } = {}) {
       return response.data;
     }
     if (err.response?.status === 401) {
-      window.dispatchEvent(new CustomEvent('waffer:unauthorized'));
+      window.dispatchEvent(new CustomEvent("waffer:unauthorized"));
     }
     throw toAuthError(err);
   }
