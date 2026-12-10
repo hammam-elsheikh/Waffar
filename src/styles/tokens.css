@@ -26,6 +26,10 @@
      all of it at once. 112.5% = 18px base (was the browser default 16px). */
   --font-size-root: 112.5%;
 
+  /* Buttons render a touch smaller than body text (0.9rem ≈ 16px at the
+     18px root) — at 1rem they looked oversized next to the small text. */
+  --font-size-button: 0.9rem;
+
   --radius-md: 14px;
   --radius-lg: 22px;
   --control-height: 48px; /* brand rule: controls are at least 44px */

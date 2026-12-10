@@ -9,7 +9,7 @@
   border: 1.5px solid transparent;
   border-radius: var(--radius-md);
   font-weight: var(--weight-semibold);
-  font-size: 1rem;
+  font-size: var(--font-size-button);
   text-decoration: none;
   cursor: pointer;
   transition: background var(--transition), border-color var(--transition), transform 80ms ease;
