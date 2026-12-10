@@ -28,6 +28,32 @@
 
 Mock accounts (dev only, password `Waffer@123`): `owner@`, `manager@`, `keeper@`, `kitchen@`, `admin@waffer.test`.
 
+## B5. Backend — Phase 1: Foundation & Auth (2026-12-10 — done, verified live)
+
+- Laravel 13 (PHP 8.3) + MySQL 8 + Sanctum cookie sessions, in `backend/` (monorepo). Full setup/run in `backend/README.md`; full plan in `workspace/goals/waffar-inventory-and-waste-platform/files/waffar-backend-plan.md`.
+- Implements the frontend API contract exactly (`src/services/apiAuthService.js`): login, register, logout, me, branches, forgot/reset password (1h, one use), invitations (7d, one use, hashed tokens), profile, change password. Sessions 8h, 7d with remember-me. Reset links emailed (log driver in dev — link in `storage/logs/laravel.log`).
+- Clean-code structure: thin controllers → `AuthService`/`AuditLogger` → models; validation in Form Requests (Arabic messages); responses via API Resources; `UserRole` enum is the single source of truth for role capabilities; audit log on every auth event. Standing clean-code rules: §E 13–16.
+- 33 feature tests (`php artisan test`, sqlite :memory:) + a 17-step live curl check against MySQL (CSRF cookie → login → me → branches → register → forgot/reset → invite accept → profile/password → logout → 401). All pass.
+- Demo accounts/seeds mirror the frontend mock (same 5 accounts, `Waffer@123`; same 2 branches; same demo invite tokens `invite-owner-demo` / `invite-admin-demo`).
+- Pushed to GitHub 2026-12-10 (commit `9043a40c`, master) — 98 files, backend only; the unapproved Phase 3 Inventory slice was deliberately left out.
+
+## B5b. Backend — Phase 2: Inventory core (2026-12-10 — done, verified live)
+
+- Migrations: categories, units, unit_conversions, ingredients (string ids matching the mock), suppliers, purchase_orders + items, receipts + items, inventory_batches, inventory_movements (append-only).
+- `StockService`: FEFO deduction (transactional, 422 on insufficient stock), expiry tracking (expired/critical ≤3d/soon ≤14d/ok — same thresholds as the frontend), par-level checks; stock always computed from batches, never stored. `InventoryService`: catalog CRUD, PO create/send (draft-only edit/delete), receipts (one batch per item + movements; linked POs → partially_received/received). `BranchScope` on every query (403 cross-branch); `inventory.manage` gate (everyone except kitchen); kitchen gets no `unit_cost`/`value`/`total_value` anywhere (stripped in Resources, server-side).
+- Endpoints: CRUD ingredients/units/suppliers/purchase orders (+ `/send`), `POST /receipts` (+ list/show), `GET /inventory`, `/inventory/batches`, `/inventory/expiring`, `/inventory/movements`, `GET /categories`, `/unit-conversions`.
+- Seeders mirror the frontend mock (12 materials, 21 batches, 4 suppliers, 4 POs — Tanta 18,610 EGP, all branches 29,692 EGP). Menu items NOT seeded (Phase 4).
+- Tests: feature tests per endpoint (`tests/Feature/Inventory/`) + unit tests (`tests/Unit/StockServiceTest.php`); the 33 Phase 1 tests still pass.
+- NOT pushed to GitHub — local only, awaiting the user's go-ahead. The frontend Inventory page is now wired to the real API (2026-12-10): `services/inventoryService.js` calls `GET /api/inventory?branch_id=` when `VITE_API_URL` is set and maps the snake_case response to the page's shape; mock remains the fallback. Live check: keeper login 200, Tanta 12 materials / 13 batches / 18,610 EGP, matching the mock.
+
+## B4. Phase 3 — first slice: Inventory page (2026-12-09 — code done, browser test pass pending)
+
+- Inventory page (`/inventory`, replaces `ComingSoon` for that route; all roles can view it — INVENTORY is VIEW+ for every role in the permission matrix):
+  - `services/inventoryService.js` (`getInventory(branchId, role)`): materials that have batches in the active branch, stock vs par level, batches in FEFO order with expiry status (`batchStatus` / `BATCH_STATUS_META` from `utils/dashboard.js`), total value. Kitchen: `unitCost` stripped from materials and batches and no money totals — same pattern as `getKitchenDashboard()`. Since 2026-12-10 it calls the real API (`GET /api/inventory?branch_id=`, snake_case → camelCase mapping) when `VITE_API_URL` is set; mock is the fallback when it is not.
+  - `pages/app/Inventory.jsx`: stat cards (value / below-par / expiring-soon / counts — value card hidden for kitchen), search by name/category, filter chips (الكل / تحت الحد الأدنى / قرب ينتهي), per-material card with its batches (qty, expiry text, status pill, branch name when viewing "كل الفروع"). Branch-aware via `BranchContext`.
+  - `styles/app.css`: inventory toolbar/filter-chip/grid styles, plus the missing `.dash-card` base rule (the class `DashboardCard` already rendered, but no base style existed — Phase 2 dashboards get a proper card surface too).
+- `npm run build` passes; `vite preview` smoke test passes (200 on `/`, `/inventory`).
+
 ## B3. App shell & dashboards (2026-12-06 — code done, browser test pass pending)
 
 - App shell (`layouts/AppLayout.jsx`): green sidebar on desktop (nav from permissions via `utils/navigation.js`, user card + logout at the bottom), top bar (global search, branch selector / branch chip, notifications bell, profile menu), bottom nav on mobile (home, inventory, purchases, centre "+" quick-actions sheet, "المزيد" sheet with the rest + profile + logout).
@@ -75,7 +101,7 @@ src/
   pages/
     auth/                 Login.jsx, Register.jsx, ForgotPassword.jsx,
                           ResetPassword.jsx, AcceptInvite.jsx
-    app/Profile.jsx
+    app/Profile.jsx, Inventory.jsx (Phase 3)
     dashboard/            OwnerDashboard.jsx, ManagerDashboard.jsx,
                           KeeperDashboard.jsx, KitchenDashboard.jsx
     ComingSoon.jsx        placeholder for Phase 3+ routes
@@ -91,6 +117,8 @@ src/
                           materials/batches/orders/waste/notifications),
                           dashboardService (MOCK dashboards/search) ← replace
                           mocks with API
+                          inventoryService (MOCK inventory page: materials,
+                          FEFO batches, branch filter, kitchen strips costs)
   styles/                 tokens.css (brand), base.css, components.css, auth.css
                           (incl. invite-card, profile-divider, forbidden-icon),
                           app.css (shell, sidebar, top bar, bottom nav,
@@ -140,8 +168,8 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 
 ### Inventory Management
 - [ ] Materials & units (conversions)
-- [ ] Stock list with status (enough / below par / near expiry)
-- [ ] Batches (FEFO)
+- [x] Stock list with status (enough / below par / near expiry) — Inventory page (2026-12-09)
+- [x] Batches (FEFO) — Inventory page (2026-12-09)
 - [ ] Expiry page (3/7/14 days, colour coded)
 - [ ] Stock movements log (append-only)
 
@@ -196,6 +224,10 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 10. Add a dependency only with a clear reason.
 11. New pages/features: add the route in `routes/AppRoutes.jsx`, update this file in the same change.
 12. Remove `mockData.js` and mock logic once the real API is connected.
+13. **Clean code, everywhere (standing rule):** SOLID; one responsibility per class/function; small functions that do one thing; meaningful names; no magic numbers — named constants; no duplicated logic, extract it; no dead code, no commented-out code.
+14. **Backend structure:** thin controllers (HTTP only) → service layer for business rules → Eloquent models for data. Validation in Form Requests, responses via API Resources, authorization in Policies/Gates. No queries or business rules in controllers, no business rules in JSX (frontend rule 2 still applies).
+15. **Tests are part of done:** every endpoint gets a feature test, every pure rule a unit test. A change without its test is unfinished.
+16. **Consistency:** PSR-12 (PHP), same patterns as the existing code unless there's a reason to change them — and then change them everywhere, not in one file.
 
 ## F. Progress Tracking
 
@@ -243,6 +275,14 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 
 ## G. Progress Log
 
+- **2026-12-09 — Phase 3 first slice: Inventory page.** `getInventory()` service
+  (branch-filtered materials, FEFO batches, kitchen cost-stripping per spec
+  §3.2) + `Inventory.jsx` (search, below-par/expiring filters, stat cards) +
+  inventory CSS and the missing `.dash-card` base rule. `/inventory` route
+  wired; other Phase 3+ routes still `ComingSoon`. `npm run build` passes;
+  preview smoke test passes (200 on `/`, `/inventory`). Kitchen no-prices
+  check verified by node (no `unitCost`, no `value`, no `totalValue` in the
+  kitchen payload). Local only — not committed or pushed.
 - **2026-12-06 — Phase 2: app shell & dashboards.** Built the full shell
   (permission-based sidebar, top bar with search/branch selector/notifications,
   mobile bottom nav + "+" quick-actions sheet), branch context (owner switches
@@ -259,6 +299,8 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 
 **Phase 2 — App shell & dashboards:** [x] done
 **Phase 3 — Core cycle (inventory, purchasing, receiving, waste, count):** [ ] pending
+- [x] Inventory page (`/inventory`: materials, stock vs par, FEFO batches, search + below-par/expiring filters, branch-aware, kitchen sees no prices) — 2026-12-09, code done, browser test pass pending
+- [ ] Purchases, receiving, waste, stock count pages
 **Phase 4 — Sales, recipes, reports, AI insights:** [ ] pending
 **Phase 5 — Admin, polish, API integration:** [ ] pending
 

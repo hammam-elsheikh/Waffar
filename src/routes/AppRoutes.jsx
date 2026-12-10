@@ -15,6 +15,7 @@ import { OwnerDashboard } from '../pages/dashboard/OwnerDashboard.jsx';
 import { ManagerDashboard } from '../pages/dashboard/ManagerDashboard.jsx';
 import { KeeperDashboard } from '../pages/dashboard/KeeperDashboard.jsx';
 import { KitchenDashboard } from '../pages/dashboard/KitchenDashboard.jsx';
+import { InventoryPage } from '../pages/app/Inventory.jsx';
 import { ComingSoon } from '../pages/ComingSoon.jsx';
 import { ROLES } from '../utils/roles.js';
 
@@ -73,7 +74,7 @@ export default function AppRoutes() {
           <Route path="/403" element={<Forbidden />} />
 
           {/* Phase 3+ pages — ComingSoon until their phase lands */}
-          <Route path="/inventory" element={<ComingSoon title="المخزون" phase={3} description="قوائم الخامات والدفعات (FEFO) والتنبيهات والجرد." />} />
+          <Route path="/inventory" element={<InventoryPage />} />
           <Route path="/purchases" element={<ComingSoon title="المشتريات" phase={3} description="طلبات الشراء والموردين والاستلام." />} />
           <Route path="/menu" element={<ComingSoon title="المنيو" phase={4} description="الأطباق والوصفات وتكلفة كل طبق." />} />
           <Route path="/waste" element={<ComingSoon title="الهدر والتقارير" phase={3} description="سجل الهدر ومراجعة الهدر الجسيم والتقارير." />} />
