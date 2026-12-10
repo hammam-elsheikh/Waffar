@@ -968,7 +968,7 @@
     inset-inline: 0;
     z-index: 40;
     display: grid;
-    grid-template-columns: 1fr 1fr auto 1fr;
+    grid-template-columns: repeat(5, 1fr);
     align-items: end;
     height: 64px;
     padding-bottom: env(safe-area-inset-bottom);
@@ -996,6 +996,8 @@
   .bottom-nav__fab {
     display: grid;
     place-items: center;
+    grid-column: 3;
+    justify-self: center;
     width: 56px;
     height: 56px;
     margin-bottom: 18px;
@@ -1005,6 +1007,9 @@
     color: #fff;
     box-shadow: 0 6px 18px rgba(15, 122, 85, 0.4);
     cursor: pointer;
+  }
+  .bottom-nav__more {
+    grid-column: 5;
   }
   .dash-span-5,
   .dash-span-6,

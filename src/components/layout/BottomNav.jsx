@@ -19,22 +19,25 @@ export function BottomNav({ onQuickAction }) {
     navigate('/login', { replace: true });
   };
 
+  const renderLink = (item) => {
+    const Icon = item.icon;
+    return (
+      <NavLink key={item.id} to={item.to} end={item.id === 'home'} className="bottom-nav__link">
+        <Icon size={20} aria-hidden />
+        <span>{item.label}</span>
+      </NavLink>
+    );
+  };
+
   return (
     <>
       <nav className="bottom-nav" aria-label="القائمة السفلية">
-        {items.map((item) => {
-          const Icon = item.icon;
-          return (
-            <NavLink key={item.id} to={item.to} end={item.id === 'home'} className="bottom-nav__link">
-              <Icon size={20} aria-hidden />
-              <span>{item.label}</span>
-            </NavLink>
-          );
-        })}
+        {items.slice(0, 2).map(renderLink)}
         <button type="button" className="bottom-nav__fab" aria-label="إجراء سريع" onClick={onQuickAction}>
           <Plus size={26} aria-hidden />
         </button>
-        <button type="button" className="bottom-nav__link" aria-label="المزيد" aria-expanded={moreOpen} onClick={() => setMoreOpen(true)}>
+        {items.slice(2).map(renderLink)}
+        <button type="button" className="bottom-nav__link bottom-nav__more" aria-label="المزيد" aria-expanded={moreOpen} onClick={() => setMoreOpen(true)}>
           <MoreHorizontal size={20} aria-hidden />
           <span>المزيد</span>
         </button>
