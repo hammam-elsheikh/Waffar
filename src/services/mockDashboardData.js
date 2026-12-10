@@ -88,10 +88,32 @@ export const MOCK_BATCHES = [
 ];
 
 export const MOCK_PURCHASE_ORDERS = [
-  { id: 'po-1041', number: 'PO-1041', supplierId: 's-nile', branchId: 'br-tanta', status: 'sent', expectedDate: daysFromNow(1), items: [{ materialId: 'm-chicken', qty: 30 }, { materialId: 'm-beef', qty: 15 }] },
-  { id: 'po-1040', number: 'PO-1040', supplierId: 's-delta', branchId: 'br-tanta', status: 'partially_received', expectedDate: daysFromNow(0), items: [{ materialId: 'm-tomato', qty: 40 }, { materialId: 'm-onion', qty: 25 }] },
-  { id: 'po-1039', number: 'PO-1039', supplierId: 's-rif', branchId: 'br-mahalla', status: 'sent', expectedDate: daysFromNow(2), items: [{ materialId: 'm-milk', qty: 20 }, { materialId: 'm-mozzarella', qty: 8 }] },
-  { id: 'po-1038', number: 'PO-1038', supplierId: 's-nour', branchId: 'br-tanta', status: 'draft', expectedDate: daysFromNow(3), items: [{ materialId: 'm-bun', qty: 200 }] },
+  { id: 'po-1041', number: 'PO-1041', supplierId: 's-nile', branchId: 'br-tanta', status: 'sent', expectedDate: daysFromNow(1), items: [{ materialId: 'm-chicken', qty: 30, unitCost: 180, receivedQty: 0 }, { materialId: 'm-beef', qty: 15, unitCost: 320, receivedQty: 0 }] },
+  { id: 'po-1040', number: 'PO-1040', supplierId: 's-delta', branchId: 'br-tanta', status: 'partially_received', expectedDate: daysFromNow(0), items: [{ materialId: 'm-tomato', qty: 40, unitCost: 18, receivedQty: 20 }, { materialId: 'm-onion', qty: 25, unitCost: 15, receivedQty: 10 }] },
+  { id: 'po-1039', number: 'PO-1039', supplierId: 's-rif', branchId: 'br-mahalla', status: 'sent', expectedDate: daysFromNow(2), items: [{ materialId: 'm-milk', qty: 20, unitCost: 30, receivedQty: 0 }, { materialId: 'm-mozzarella', qty: 8, unitCost: 240, receivedQty: 0 }] },
+  { id: 'po-1038', number: 'PO-1038', supplierId: 's-nour', branchId: 'br-tanta', status: 'draft', expectedDate: daysFromNow(3), items: [{ materialId: 'm-bun', qty: 200, unitCost: 4, receivedQty: 0 }] },
+];
+
+/**
+ * Receipts: the one seeded receipt is the partial receipt of PO-1040
+ * (tomato 20 kg + onion 10 kg = 510 ج) — the same numbers the backend
+ * seed stores as PO-1040's received_qty, so mock and API agree.
+ */
+export const MOCK_RECEIPTS = [
+  {
+    id: 'r-1',
+    purchaseOrderId: 'po-1040',
+    purchaseOrderNumber: 'PO-1040',
+    supplierId: 's-delta',
+    branchId: 'br-tanta',
+    receivedBy: 'سارة أمين المخزن',
+    createdAt: daysAgo(0, 4),
+    notes: null,
+    items: [
+      { materialId: 'm-tomato', qty: 20, unitCost: 18, expiryDate: daysFromNow(5), batchId: 'b-04' },
+      { materialId: 'm-onion', qty: 10, unitCost: 15, expiryDate: daysFromNow(12), batchId: 'b-05' },
+    ],
+  },
 ];
 
 export const MOCK_STOCK_COUNTS = [

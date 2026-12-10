@@ -83,6 +83,15 @@ export const COUNT_STATUS_META = Object.freeze({
   approved: { label: 'معتمد', tone: 'ok' },
 });
 
+/** Status labels + pill tones for purchase orders (mirror the backend enum). */
+export const PO_STATUS_META = Object.freeze({
+  draft: { label: 'مسودة', tone: 'warning' },
+  sent: { label: 'مُرسل', tone: 'ok' },
+  partially_received: { label: 'استلام جزئي', tone: 'warning' },
+  received: { label: 'مستلم بالكامل', tone: 'ok' },
+  cancelled: { label: 'ملغي', tone: 'error' },
+});
+
 /**
  * Variance of one count item — same math as the backend
  * (`VarianceSnapshot::calculate`): difference = counted − theoretical;

@@ -16,6 +16,10 @@ import { ManagerDashboard } from '../pages/dashboard/ManagerDashboard.jsx';
 import { KeeperDashboard } from '../pages/dashboard/KeeperDashboard.jsx';
 import { KitchenDashboard } from '../pages/dashboard/KitchenDashboard.jsx';
 import { InventoryPage } from '../pages/app/Inventory.jsx';
+import { PurchasesPage } from '../pages/app/Purchases.jsx';
+import { PurchaseOrderForm } from '../pages/app/PurchaseOrderForm.jsx';
+import { ReceivingPage } from '../pages/app/Receiving.jsx';
+import { ReceiveForm } from '../pages/app/ReceiveForm.jsx';
 import { WastePage } from '../pages/app/Waste.jsx';
 import { WasteForm } from '../pages/app/WasteForm.jsx';
 import { StockCountsPage } from '../pages/app/StockCounts.jsx';
@@ -79,7 +83,30 @@ export default function AppRoutes() {
 
           {/* Phase 3+ pages — ComingSoon until their phase lands */}
           <Route path="/inventory" element={<InventoryPage />} />
-          <Route path="/purchases" element={<ComingSoon title="المشتريات" phase={3} description="طلبات الشراء والموردين والاستلام." />} />
+          <Route
+            path="/purchases"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN, ROLES.BRANCH_MANAGER, ROLES.STORE_KEEPER]}>
+                <PurchasesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/purchases/new"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.BRANCH_MANAGER]}>
+                <PurchaseOrderForm />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/purchases/:id/edit"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.BRANCH_MANAGER]}>
+                <PurchaseOrderForm />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/menu" element={<ComingSoon title="المنيو" phase={4} description="الأطباق والوصفات وتكلفة كل طبق." />} />
           <Route
             path="/waste"
@@ -114,7 +141,22 @@ export default function AppRoutes() {
             }
           />
           <Route path="/settings" element={<ComingSoon title="الإعدادات" phase={5} description="إعدادات الفروع والحدود والإشعارات." />} />
-          <Route path="/receiving" element={<ComingSoon title="استلام بضاعة" phase={3} description="استلام طلب شراء وتسجيل الدفعات بتواريخ الصلاحية." />} />
+          <Route
+            path="/receiving"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.BRANCH_MANAGER, ROLES.STORE_KEEPER]}>
+                <ReceivingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/receiving/new"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.BRANCH_MANAGER, ROLES.STORE_KEEPER]}>
+                <ReceiveForm />
+              </ProtectedRoute>
+            }
+          />
         </Route>
       </Route>
 

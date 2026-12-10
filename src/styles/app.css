@@ -1148,6 +1148,25 @@
   align-items: end;
 }
 
+/* Purchase/receiving rows: material + qty + unit cost (+ expiry) per row. */
+.item-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.item-row--with-expiry {
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;
+}
+
+@media (max-width: 640px) {
+  .item-row,
+  .item-row--with-expiry {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .count-row__remove {
   min-width: 44px;
   min-height: 44px;

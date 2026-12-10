@@ -46,7 +46,7 @@ Mock accounts (dev only, password `Waffer@123`): `owner@`, `manager@`, `keeper@`
 - Tests: feature tests per endpoint (`tests/Feature/Inventory/`) + unit tests (`tests/Unit/StockServiceTest.php`); the 33 Phase 1 tests still pass.
 - Pushed to GitHub 2026-12-10 (backend Phase 2, commit `69690064`). The frontend Inventory page is now wired to the real API (2026-12-10): `services/inventoryService.js` calls `GET /api/inventory?branch_id=` when `VITE_API_URL` is set and maps the snake_case response to the page's shape; mock remains the fallback. Live check: keeper login 200, Tanta 12 materials / 13 batches / 18,610 EGP, matching the mock. The Inventory page + wiring were pushed 2026-12-10 (commit `f56ddd67`).
 
-## B5c. Backend — Phase 3: Waste & counts (2026-12-10 — done, verified live)
+## B5c. Backend — Phase 3: Waste & counts (2026-12-10 — done, verified live, pushed commit `c819a028`)
 
 - Migrations: `waste_reasons`, `waste_records`, `stock_counts` + `stock_count_items`, `variance_snapshots` (append-only, no soft deletes/updates). Money `decimal(10,2)`, quantities `decimal(10,3)`; soft deletes everywhere except movements/snapshots.
 - `WasteService`: log (unit cost derived server-side from FEFO batches — the request never carries a price, so kitchen staff can log waste too), gross ≤ 500 EGP auto-approves and deducts at log time (`WasteRecord::AUTO_APPROVE_LIMIT`), above 500 stays `pending` until an owner/branch manager approves or rejects (`waste.review` gate); rejected records deduct nothing. Deduction is FEFO via `StockService::deductFefo`, one movement row per batch, reference `waste`.
@@ -72,6 +72,14 @@ Mock accounts (dev only, password `Waffer@123`): `owner@`, `manager@`, `keeper@`
   - `pages/app/StockCounts.jsx` (`/stock-counts`): counts list (number, branch, date, status, items count, total diff kg) with an inline detail view (per-item theoretical vs counted, difference + %, "خارج الحد" flag) and submit (keeper, drafts) / approve (manager, pending) buttons. `utils/navigation.js` gained a sidebar "الجرد" item; the manager dashboard's "مراجعة" link now points at `/stock-counts` instead of `/stock-count/new`.
   - `pages/app/StockCountForm.jsx` (`/stock-count/new`, keeper only): create form (branch + dynamic item rows with counted quantities, no duplicate materials), saves as a draft, then offers "ابعت للاعتماد" right on the result panel.
   - Routes carry `ProtectedRoute allowedRoles` matching the permission matrix (waste: owner/manager/keeper/kitchen; log form: manager/keeper/kitchen; counts list: owner/manager/keeper; count form: keeper only). `updateCount`/`deleteCount` exist in the service for API parity but no role has UI access to them in the matrix, so no page renders those buttons.
+- Purchasing + Receiving pages (2026-12-10 — code done, browser test pass pending):
+  - `services/purchaseOrderService.js` (`getPurchaseOrders(filters, role)`, `getPurchaseOrder`, `createPurchaseOrder`, `updatePurchaseOrder`, `deletePurchaseOrder`, `sendPurchaseOrder`): calls the real API (`GET/POST/PUT/DELETE /purchase-orders`, `POST /purchase-orders/:id/send`) when `VITE_API_URL` is set; mock (localStorage-backed, seeded from `MOCK_PURCHASE_ORDERS`) is the fallback. PO-1040 is partially received in the seed. Edit/delete are draft-only (server enforces it, mock mirrors it).
+  - `services/catalogService.js` (`getSuppliers`, `createSupplier`, `updateSupplier`, `deleteSupplier` + `getIngredients`): supplier API (`GET/POST/PUT/DELETE /suppliers`) with the same mock fallback; mock delete refuses a supplier with orders or receipts, like the server.
+  - `services/receiptService.js` (`getReceipts`, `getReceipt`, `createReceipt`): calls the real API (`GET /receipts`, `POST /receipts`) when set; mock fallback updates the linked order's received quantities and status (partially_received/received) via `applyReceiptToMockOrder`, like the server.
+  - `pages/app/Purchases.jsx` (`/purchases`): PO list with status filter chips, supplier/number search, stat cards (orders value / open / fully received — value card hidden for kitchen), per-order card with received progress, detail expand, send (manager, drafts), edit/delete (manager, drafts), receive link (sent/partially-received orders), plus a suppliers section (list + inline add/edit form, delete with confirm — delete refused for suppliers with orders/receipts).
+  - `pages/app/PurchaseOrderForm.jsx` (`/purchases/new` and `/purchases/:id/edit`, manager only): supplier picker, branch, expected date, notes, dynamic item rows (material + qty + unit cost, no duplicate materials, price defaults from the material); saves as draft, then offers "ابعت للمورّد" on the result panel. Edit mode pre-fills a draft and replaces its items on save; a sent order shows a locked message instead of the form.
+  - `pages/app/Receiving.jsx` (`/receiving`): receipts list (order number or "استلام مباشر", supplier, received by, date, items with expiry), search by PO number/supplier, stat cards (value / linked / count — value hidden for kitchen).
+  - `pages/app/ReceiveForm.jsx` (`/receiving/new`, manager/keeper): pick a sent/partially-received order (remaining quantities pre-filled) or a direct receipt (supplier + free items); per-item received qty + unit cost + expiry date; "استلم كل المتبقي" fills every remaining quantity (receive-as-is), rows can be removed for partial receiving of a subset, and a linked order moves to partially_received/received on save. Kitchen staff never see prices anywhere on these pages (server strips them; services keep the same stripping as a UX layer).
 - `npm run build` passes; `vite preview` smoke test passes (200 on `/`, `/inventory`, `/waste`, `/waste/new`, `/stock-counts`, `/stock-count/new`). Mock path verified at runtime (17 checks: waste list/totals, kitchen money stripping, log → auto-approve/pending → approve/reject, count create → submit → approve, SC-88 item diffs sum to −3.2 kg). Live API check: keeper login 200, `GET /waste` Tanta 16 records / 12,200 EGP with w-07 the only pending, `GET /stock-counts` SC-88 pending_approval 5 items −3.2 kg — shapes match the mappers.
 
 ## B3. App shell & dashboards (2026-12-06 — code done, browser test pass pending)
@@ -197,10 +205,10 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 - [ ] Suppliers list, details, create/edit form
 
 ### Purchase Orders
-- [ ] Orders list with filters, create/edit form, statuses
+- [x] Orders list with filters, create/edit form, statuses — Purchases pages (2026-12-10, see §G)
 
 ### Receiving Management
-- [ ] Receive from order, "receive as-is" shortcut, partial receiving, direct receiving
+- [x] Receive from order, partial receiving, direct receiving — Receiving pages (2026-12-10, see §G). "Receive as-is" is the prefilled remaining-quantity form.
 
 ### Sales & Recipes
 - [ ] Menu items, recipes (versioned), dish cost
@@ -295,6 +303,7 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 
 ## G. Progress Log
 
+- **2026-12-10 — Phase 3 last slice: Purchasing + Receiving pages.** `purchaseOrderService.js` + `receiptService.js` + `catalogService.js` (suppliers/ingredients lookups) — real API when `VITE_API_URL` is set, localStorage-backed mock fallback otherwise; `Purchases.jsx` (status filter chips, search by number/supplier, expandable item detail with received progress, Send action for drafts, deep link `?po=` from receipts), `PurchaseOrderForm.jsx` (supplier, expected date, item rows with qty + unit cost prefilled from the material's default cost, live total, save-as-draft + send), `Receiving.jsx` (receipts list, expandable items with batch + expiry), `ReceiveForm.jsx` (receive from an open PO with remaining quantities prefilled, or direct receipt with supplier + items + expiry date per item). `PO_STATUS_META` in `utils/dashboard.js`; mock POs extended with unit costs + received quantities matching the backend seed, plus a seeded `MOCK_RECEIPTS` (PO-1040 partial receipt, 510 ج). Routes wired in `AppRoutes.jsx` with the permission matrix (purchases: owner/manager/keeper/admin; create/send: manager; receiving: owner/manager/keeper; receive: manager/keeper; kitchen sees neither — no prices anywhere for kitchen, server strips + mapper strips). `npm run build` passes; preview smoke test 200 on `/`, `/login`, `/purchases`, `/purchases/new`, `/receiving`, `/receiving/new`, `/inventory`, `/waste`. Live API check (keeper/owner/manager/kitchen): Tanta 3 POs / 12,095 ج (PO-1041 10,200, PO-1040 1,095, PO-1038 800), all branches 4 POs / 14,615 ج, status filter works; mock harness 18 checks pass (incl. create → send → receive → PO received); live mutation as manager: created PO-1042 (flour 5 kg × 22 = 110 ج) → sent → received in full → PO `received`, receipt #1, flour stock 28 → 33 kg. Kitchen payload carries zero money fields (server + mapper). Local only — not committed or pushed. The live test's PO-1042 + receipt were removed afterwards (DB re-seeded; clean state: 4 POs, 0 receipts, flour 28 kg).
 - **2026-12-09 — Phase 3 first slice: Inventory page.** `getInventory()` service
   (branch-filtered materials, FEFO batches, kitchen cost-stripping per spec
   §3.2) + `Inventory.jsx` (search, below-par/expiring filters, stat cards) +
@@ -320,7 +329,8 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 **Phase 2 — App shell & dashboards:** [x] done
 **Phase 3 — Core cycle (inventory, purchasing, receiving, waste, count):** [ ] pending
 - [x] Inventory page (`/inventory`: materials, stock vs par, FEFO batches, search + below-par/expiring filters, branch-aware, kitchen sees no prices) — 2026-12-09, code done, browser test pass pending
-- [ ] Purchases, receiving, waste, stock count pages
+- [x] Purchases + receiving pages (`/purchases`, `/purchases/new`, `/receiving`, `/receiving/new`: PO list with status filter + search, expandable detail, create form, send action; receipts list, receive-from-order with prefilled remaining quantities or direct receipt with expiry date per item; wired to the real API with mock fallback) — 2026-12-10, code done, verified live, browser test pass pending
+- [x] Waste + stock count pages (`/waste`, `/waste/new`, `/stock-counts`, `/stock-count/new`) — 2026-12-10, done and pushed (commit `c819a028`), browser test pass pending
 **Phase 4 — Sales, recipes, reports, AI insights:** [ ] pending
 **Phase 5 — Admin, polish, API integration:** [ ] pending
 
