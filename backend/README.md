@@ -216,6 +216,13 @@ the rest to owner + managers + keepers; kitchen staff see none.
 | Method | Endpoint | Notes |
 |---|---|---|
 | GET | `/api/dashboard?branch_id=` | One call, role-resolved and branch-scoped: owner/admin get inventory value, 30-day waste, waste by reason, top wasted materials, pending reviews/counts/receipts, low stock, expiring batches, branch comparison and computed highlights; manager gets expiring batches, pending receipts, counts to approve, below-par items; keeper gets pending receipts, low stock and FEFO expiring batches; **kitchen gets only today's waste quantities, expiring-soon and menu names — no money fields** |
+| GET | `/api/search?q=&branch_id=` | Global search over materials (name or category, with live on-hand stock for the resolved branch), suppliers (name) and menu items (name or category). `q` is required, 2–100 chars. Permissions mirror the list endpoints — keeper and admin get no menu items, kitchen gets menu names with no `price` key. |
+
+Global search reads the real tables (`SearchService`): anything created, edited
+or deleted through the app shows up immediately — the frontend mock only ever
+mirrored the seed. The top-bar search box calls it through
+`searchAll` in `dashboardService.js` when `VITE_API_URL` is set (mock is the
+fallback, as with the dashboards).
 
 Computed highlights (max 3, from real data — **not AI**): top waste reason in
 the last 30 days, batches expiring within 3 days, and (all-branches view only)

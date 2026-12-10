@@ -16,7 +16,9 @@
  *   getKitchenDashboard(branchId)
  *   getNotifications(branchId | 'all')
  *   markNotificationRead(id) / markAllNotificationsRead(branchId)
- *   searchAll(query, branchId | 'all') — mock only, out of scope for the API.
+ *   searchAll(query, branchId | 'all') — the top-bar global search
+ *     (`GET /api/search`); the server resolves the branch scope and
+ *     strips prices for kitchen staff, like the dashboard endpoint.
  */
 import { API_URL, apiRequest } from './api/client.js';
 import {
@@ -456,7 +458,38 @@ export async function markAllNotificationsRead(branchId = BRANCH_ALL) {
   return API_URL ? markAllNotificationsReadApi(branchId) : markAllNotificationsReadMock(branchId);
 }
 
-export async function searchAll(query, branchId = BRANCH_ALL) {
+async function searchAllApi(query, branchId = BRANCH_ALL) {
+  const data = await apiRequest({
+    method: 'get',
+    url: '/api/search',
+    params: { q: query, branch_id: branchId },
+  });
+  return {
+    materials: (data.materials ?? []).map((m) => ({
+      id: m.id,
+      name: m.name,
+      category: m.category ?? '',
+      baseUnit: m.base_unit ?? '',
+      parLevel: Number(m.par_level ?? 0),
+      stock: Number(m.stock ?? 0),
+    })),
+    suppliers: (data.suppliers ?? []).map((s) => ({
+      id: s.id,
+      name: s.name,
+      phone: s.phone ?? '',
+    })),
+    menuItems: (data.menuItems ?? []).map((d) => ({
+      id: d.id,
+      name: d.name,
+      category: d.category ?? '',
+      // Kitchen staff receive no price key from the server; keep the
+      // shape honest instead of inventing a 0.
+      ...(d.price !== undefined && d.price !== null ? { price: Number(d.price) } : {}),
+    })),
+  };
+}
+
+async function searchAllMock(query, branchId = BRANCH_ALL) {
   await delay(200);
   const q = query.trim();
   if (q.length < 2) return { materials: [], suppliers: [], menuItems: [] };
@@ -469,6 +502,10 @@ export async function searchAll(query, branchId = BRANCH_ALL) {
     suppliers: MOCK_SUPPLIERS.filter((s) => match(s.name)),
     menuItems: MOCK_MENU_ITEMS.filter((d) => match(d.name) || match(d.category)),
   };
+}
+
+export async function searchAll(query, branchId = BRANCH_ALL) {
+  return API_URL ? searchAllApi(query, branchId) : searchAllMock(query, branchId);
 }
 
 export { formatEGP };

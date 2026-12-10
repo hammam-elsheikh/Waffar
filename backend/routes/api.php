@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\PurchaseOrderController;
 use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SalesController;
+use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\StockCountController;
 use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\UnitController;
@@ -64,6 +65,8 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
     Route::get('inventory/movements', [InventoryController::class, 'movements']);
 
     Route::get('dashboard', [DashboardController::class, 'show']);
+
+    Route::get('search', [SearchController::class, 'index']);
 
     Route::get('categories', [CategoryController::class, 'index']);
     Route::get('unit-conversions', [UnitConversionController::class, 'index']);

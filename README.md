@@ -277,8 +277,8 @@ See [`TODO.md`](TODO.md) §E rules 13–16.
   change or delete them before real use.
 - **Railway trial** (30 days / $5, no card) — hosting decision needed before
   it ends.
-- Global search is still mock-backed; dashboard recent-waste lists show dish
-  lines individually (only the Waste page groups them).
+- Dashboard recent-waste lists show dish lines individually (only the Waste
+  page groups them).
 
 ## Deployment notes
 
