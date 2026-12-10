@@ -1,8 +1,7 @@
 # Waffar — Deploy guide (Phase 5, launch preparation)
 
-This document prepares the deploy; it does not execute one. Hosting choice,
-domain, and credentials are the owner's decisions — nothing here picks a host
-or deploys anything.
+Chosen host: Railway for the API + worker + MySQL, Vercel for the frontend.
+Domain and credentials are the owner's decisions.
 
 ## What deploys
 
@@ -72,22 +71,90 @@ WantedBy=multi-user.target
 * * * * * cd /home/forge/Waffar/backend && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-## Option B — Railway
+## Option B — Railway (chosen host)
 
-1. Create a project from the GitHub repo; add a MySQL service.
-2. Add a service for the backend with root directory `backend/`,
-   start command `php artisan serve --host=0.0.0.0 --port=$PORT`
-   (or a FrankenPHP/Octane image for production use).
-3. Set the env vars above from the MySQL service's connection values
-   (`MYSQLHOST`, `MYSQLDATABASE`, `MYSQLUSER`, `MYSQLPASSWORD` map to
-   `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`).
-4. Add a second service (same repo, root `backend/`) running
-   `php artisan queue:work --sleep=3 --tries=3` as the worker.
-5. Add a cron job (Railway Cron) running `php artisan schedule:run` every
-   minute so the nightly backup fires.
-6. Serve the frontend from a static hosting (or a third Railway service
-   running `npm run build` + a static server) with `VITE_API_URL` pointing
-   at the backend service's public domain.
+Railway runs the API + worker + MySQL. The Free plan allows 3 services per
+project, which is exactly these three — so the frontend lives on Vercel
+(free static hosting), not as a fourth Railway service. The trial gives
+$5 credit for 30 days; after that the Free plan gives $1/month, which does
+not keep the app running 24/7 — see the cost note in the README.
+
+### Services (one Railway project, from the GitHub repo)
+
+| Service | Root directory | Start command |
+| --- | --- | --- |
+| MySQL | — (Railway template) | — |
+| API | `backend/` | from `backend/railway.json`: `php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=$PORT` |
+| Worker | `backend/` | override in the service settings → Custom Start Command: `php artisan queue:work --sleep=3 --tries=3` |
+
+`backend/railway.json` is committed in the repo, so the API service picks
+it up automatically. The worker shares the same root and the same file, so
+its start command **must** be overridden in its own service settings, or it
+would run the API server a second time. (`php artisan serve` is the
+single-threaded dev server; a FrankenPHP/Octane image is the production
+upgrade, not done here.)
+
+### Environment variables (API service and worker — same values)
+
+Set these in Railway (Service → Variables). Database values come from the
+MySQL service via Railway variable references:
+
+| Variable | Value |
+| --- | --- |
+| `APP_NAME` | `Waffar` |
+| `APP_ENV` | `production` |
+| `APP_DEBUG` | `false` |
+| `APP_KEY` | Fresh key from `php artisan key:generate --show` (never reuse the dev key) |
+| `APP_URL` | The API service's public Railway domain, e.g. `https://waffar-api.up.railway.app` |
+| `FRONTEND_URL` | The Vercel frontend URL, e.g. `https://waffar.vercel.app` |
+| `DB_CONNECTION` | `mysql` |
+| `DB_HOST` | `${{MySQL.MYSQLHOST}}` |
+| `DB_PORT` | `${{MySQL.MYSQLPORT}}` |
+| `DB_DATABASE` | `${{MySQL.MYSQLDATABASE}}` |
+| `DB_USERNAME` | `${{MySQL.MYSQLUSER}}` |
+| `DB_PASSWORD` | `${{MySQL.MYSQLPASSWORD}}` |
+| `SESSION_DRIVER` | `database` |
+| `SESSION_LIFETIME` | `480` |
+| `SESSION_SAME_SITE` | `none` |
+| `SESSION_SECURE_COOKIE` | `true` |
+| `SANCTUM_STATEFUL_DOMAINS` | The frontend host without scheme, e.g. `waffar.vercel.app` |
+| `QUEUE_CONNECTION` | `database` |
+| `MAIL_MAILER` | `log` |
+
+`SESSION_SAME_SITE=none` + `SESSION_SECURE_COOKIE=true` are required because
+the frontend (Vercel) and the API (Railway) are different origins — with the
+default `lax` the browser would not send the session cookie and login would
+fail with 419. CORS already allows `FRONTEND_URL` with credentials
+(`config/cors.php`); do not change it to `*`.
+
+### First deploy — seed the fresh database
+
+The start command runs `migrate --force` (safe on every redeploy), but it
+does **not** seed. On a fresh database, run once, from the Railway CLI
+(authenticated to the project):
+
+```bash
+railway run --service API php artisan migrate:fresh --seed
+```
+
+This wipes data — only ever on a fresh database. On a live database use
+`migrate --force` only (the start command already does that).
+
+### Cron / nightly backup
+
+Add a Railway Cron job running `php artisan schedule:run` every minute so
+the nightly `waffar:backup` (02:00) fires. Cron is available on the trial
+only — on the Free plan after the trial it stops, and backups must be run
+manually (`railway run --service API php artisan waffar:backup`).
+
+### Frontend — Vercel
+
+New Vercel project from the same GitHub repo, root directory = repo root,
+framework Vite, build command `npm run build`, output directory `dist`,
+environment variable `VITE_API_URL` = the API service's public Railway
+domain (set before the build — it is baked in at build time). After the
+Vercel URL is known, set `FRONTEND_URL` and `SANCTUM_STATEFUL_DOMAINS` in
+Railway to match it and redeploy the API service.
 
 ## After the first deploy
 

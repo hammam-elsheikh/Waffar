@@ -1,0 +1,1 @@
+{"$schema":"https://railway.app/railway.schema.json","build":{"buildCommand":"composer install --no-dev --optimize-autoloader","builder":"NIXPACKS"},"deploy":{"restartPolicyMaxRetries":10,"restartPolicyType":"ON_FAILURE","startCommand":"php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=$PORT"}}
