@@ -8,7 +8,7 @@
 
 **Frontend architecture**
 - React 19 + Vite, JavaScript (no TypeScript), React Router DOM, plain CSS with design tokens, Lucide icons.
-- UI is **Arabic, RTL** (`<html lang="ar" dir="rtl">`), font **IBM Plex Sans Arabic** (700 headings, 400/500/600 text; Cairo kept as fallback) since 2026-12-10 (was Cairo), controls ≥ 44px.
+- UI is **Arabic, RTL** (`<html lang="ar" dir="rtl">`), font **Readex Pro** (700 headings, 400/500/600 text; Cairo kept as fallback) since 2026-12-10 (was IBM Plex Sans Arabic, before that Cairo), controls ≥ 44px.
 - Brand tokens (from the identity sheet): primary `#0F7A55`, accent `#C6F432`, background `#F2F8F4`, text `#0F2A22`, warning `#FDF0D5`, error `#C8402F`.
 - Layered: `pages` (screens) → `components` (UI) → `hooks`/`context` (state) → `services` (data access, swappable for the Laravel API) → `utils` (pure rules: roles, permissions, validators).
 - Backend will be Laravel. **Frontend role checks are UX only; the backend enforces authorization and returns 403.**
