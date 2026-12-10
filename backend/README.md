@@ -211,6 +211,28 @@ the rest to owner + managers + keepers; kitchen staff see none.
 | GET | `/api/notifications?branch_id=` | `notifications` + `unread_count` (newest first) |
 | POST | `/api/notifications/read` | `{"id": ...}` marks one read, `{"all": true}` marks all visible read |
 
+### Dashboards, dish waste & notification triggers (2026-12-10)
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| GET | `/api/dashboard?branch_id=` | One call, role-resolved and branch-scoped: owner/admin get inventory value, 30-day waste, waste by reason, top wasted materials, pending reviews/counts/receipts, low stock, expiring batches, branch comparison and computed highlights; manager gets expiring batches, pending receipts, counts to approve, below-par items; keeper gets pending receipts, low stock and FEFO expiring batches; **kitchen gets only today's waste quantities, expiring-soon and menu names — no money fields** |
+
+Computed highlights (max 3, from real data — **not AI**): top waste reason in
+the last 30 days, batches expiring within 3 days, and (all-branches view only)
+the branch wasting the most.
+
+Dish-level waste: `POST /api/waste` with `type: "dish"`, `menu_item_id` and a
+whole-number quantity prices every recipe line at FEFO batch costs, checks
+stock for every ingredient first (422 if any is short), applies the
+auto-approve limit to the **total** (dish cost × qty), and creates one waste
+record per recipe line sharing a `group_id` — approve/reject acts on the
+whole group at once.
+
+Notifications are now also created live: waste (or dish waste) over the
+auto-approve limit → owner + branch manager; count submitted → owner +
+branch manager; count approved → the keeper who submitted it. Small
+auto-approved waste creates no notification.
+
 Seeded demo data (dates relative to "now"): 6 menu items + v1 recipes,
 5 days × 6 dishes × 2 branches = 60 sales records, 6 notifications.
 Spec §13 demo scenario (verified by `tests/Feature/Reports/Spec13DemoTest.php`
@@ -370,8 +392,8 @@ A change without its test is unfinished.
   (3%) through the admin page with the class constants as defaults; rate
   limits (10/min auth, 120/min data); queued password-reset mail (database
   queue); `waffar:backup` command + daily schedule (7 sets kept); deploy
-  guide (`DEPLOY.md`) + `.env.production.example`. 217 tests pass
-  (868 assertions), verified live against MySQL. **AI insights engine NOT
+  guide (`DEPLOY.md`) + `.env.production.example`. 248 tests pass
+  (1100 assertions), verified live against MySQL. **AI insights engine NOT
   started** — it is explicitly out of scope until the user asks for it.
   **Sales still do NOT deduct stock** — consumption-based deduction remains
   the open Phase 5 decision for the user.
