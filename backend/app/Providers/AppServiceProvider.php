@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\SettingService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -21,6 +22,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // The admin settings store can override the session lifetime
+        // (default: config('session.lifetime'), 480 minutes). Guarded so
+        // artisan commands never fail when the table doesn't exist yet.
+        try {
+            config(['session.lifetime' => app(SettingService::class)->sessionLifetimeMinutes()]);
+        } catch (\Throwable) {
+            // Keep the config value.
+        }
+
         // Inventory writes (catalog, purchase orders, receipts) are for
         // everyone except kitchen staff, who only read stock.
         Gate::define('inventory.manage', fn (User $user) => $user->role->canManageInventory());
@@ -41,5 +51,14 @@ class AppServiceProvider extends ServiceProvider
 
         // Reports: owner, branch managers and store keepers (no kitchen).
         Gate::define('reports.view', fn (User $user) => $user->role->canViewReports());
+
+        // Admin (users, branches, settings, audit log): writes are owner +
+        // admin only. Kitchen staff get 403 on every admin route.
+        Gate::define('admin.manage', fn (User $user) => $user->role->canManageAdmin());
+
+        // Admin reads: owner, admin and branch managers — the permission
+        // matrix gives manager VIEW on all four admin modules. Reads are
+        // branch-scoped for managers (see BranchScope).
+        Gate::define('admin.view', fn (User $user) => $user->role->canViewAdmin());
     }
 }

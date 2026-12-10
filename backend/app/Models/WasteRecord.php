@@ -40,10 +40,14 @@ class WasteRecord extends Model
         ];
     }
 
-    /** Gross value above the limit needs a manager/owner review. Pure rule. */
-    public function requiresReview(): bool
+    /**
+     * Gross value above the limit needs a manager/owner review. Pure rule.
+     * The limit comes from the admin settings store (SettingService) with
+     * this constant as the default — callers pass the effective limit in.
+     */
+    public function requiresReview(?float $limit = null): bool
     {
-        return $this->gross_value > self::AUTO_APPROVE_LIMIT;
+        return $this->gross_value > ($limit ?? self::AUTO_APPROVE_LIMIT);
     }
 
     public function canBeReviewed(): bool

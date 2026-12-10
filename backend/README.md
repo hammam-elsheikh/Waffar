@@ -226,6 +226,63 @@ Reset links are valid 1 hour, one use; invitations 7 days, one use.
 In dev, mail uses the `log` driver — the reset link is in
 `storage/logs/laravel.log`.
 
+### Admin (Phase 5)
+
+Owner + system admin only (`admin.manage` gate; kitchen and branch roles
+get 403 on every `/admin/*` route).
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| GET | `/api/admin/users` | Paginated; filter by `role` / `branch_id` |
+| GET | `/api/admin/users/:id` | |
+| POST | `/api/admin/users` | `full_name`, `email`, `password` (+ confirmation), `role`, `branch_id` for branch roles |
+| PUT | `/api/admin/users/:id` | Role, branch, name, email, password (optional, confirmed) |
+| DELETE | `/api/admin/users/:id` | Soft delete |
+| GET | `/api/admin/branches` | Soft-deleted branches are excluded |
+| POST | `/api/admin/branches` | `id` (`br-<slug>`), `name` |
+| PUT | `/api/admin/branches/:id` | Rename only — the id is immutable |
+| DELETE | `/api/admin/branches/:id` | Soft delete; 422 while the branch still has users, stock batches, or open purchase orders |
+| GET | `/api/admin/settings` | All known settings with value, type, label, source (`stored`/`default`) |
+| PUT | `/api/admin/settings` | Subset of known keys; unknown keys → 422 |
+| GET | `/api/admin/audit-log` | Paginated; filter by `user_id` / `branch_id` (actor's branch) / `action` / `date_from` / `date_to` |
+
+User rules: only the owner can create or assign the owner role; an admin
+manages non-owner users; nobody can delete or demote themselves; the last
+owner can never be deleted or demoted. Passwords are hashed by the User
+model's `hashed` cast. A soft-deleted account keeps its email reserved
+(the users table has a plain unique index on email).
+
+Settings (stored in the `settings` table, constants stay the defaults):
+
+| Key | Default | Effect |
+|---|---|---|
+| `waste_auto_approve_limit` | 500 (EGP) | Waste at or below this auto-approves at log time |
+| `variance_tolerance` | 0.03 (3%) | Count variance flag threshold |
+| `session_lifetime_minutes` | 480 | Session lifetime (applied from the setting at boot) |
+| `low_stock_threshold` | 5.0 | Default par level suggested when creating an ingredient without one (every ingredient currently requires a par level, so this is a create-form default, not a live fallback) |
+
+### Hardening (Phase 5)
+
+- **Rate limits** (`bootstrap/app.php`): `throttle:auth` — 10 attempts/minute
+  per IP on login / register / forgot-password / reset-password (1000/min in
+  tests); `throttle:api` — 120 requests/minute per authenticated user on all
+  data endpoints (10000/min in tests). Exceeding either returns the standard
+  `429 {"message": "Too Many Attempts."}`.
+- **Queued mail**: `QUEUE_CONNECTION=database` (jobs table is migrated).
+  The password-reset notification implements `ShouldQueue`, so reset mail is
+  dispatched as a job — run `php artisan queue:work --sleep=3 --tries=3` as
+  a supervised process (see `DEPLOY.md`). Mail stays on the `log` driver
+  until real SMTP credentials exist. Invitations send no mail — the invite
+  link is returned by the API.
+- **Backups**: `php artisan waffar:backup` writes a database dump plus a
+  tarball of the uploads disk (`storage/app`) into `storage/backups/` with
+  timestamped names; `--prune` keeps the newest 7 sets. Scheduled daily at
+  02:00 in `routes/console.php` (needs `schedule:run` from cron or
+  `schedule:work`). Restore: `mysql -u <user> -p <db> < waffar-<stamp>.sql`.
+  MySQL dumps use a temporary defaults file (0600) — credentials never
+  appear on a command line or in output. SQLite databases are copied as
+  files (`:memory:` cannot be backed up).
+
 ## Tests
 
 ```bash
@@ -234,10 +291,11 @@ php artisan test            # feature + unit tests, sqlite :memory:
 
 Every endpoint has feature tests (see `tests/Feature/Auth/`,
 `tests/Feature/Inventory/`, `tests/Feature/Waste/`, `tests/Feature/Menu/`,
-`tests/Feature/Sales/` and `tests/Feature/Reports/`); every pure rule
-has a unit test (`tests/Unit/StockServiceTest.php`,
+`tests/Feature/Sales/`, `tests/Feature/Reports/` and `tests/Feature/Admin/`);
+every pure rule has a unit test (`tests/Unit/StockServiceTest.php`,
 `tests/Unit/WasteApprovalTest.php`, `tests/Unit/VarianceCalculationTest.php`,
-`tests/Unit/DishCostTest.php`, `tests/Unit/CsvImportTest.php`).
+`tests/Unit/DishCostTest.php`, `tests/Unit/CsvImportTest.php`,
+`tests/Unit/SettingServiceTest.php`, `tests/Unit/BackupPruneTest.php`).
 A change without its test is unfinished.
 
 ## Structure (clean code)
@@ -252,16 +310,19 @@ A change without its test is unfinished.
   `SalesService` (sale snapshots, CSV parse/preview/commit),
   `ReportService` (all seven reports + CSV export),
   `NotificationService` (role-aware list, mark read),
+  `AdminService` (users, branches, audit-log reads),
+  `SettingService` (settings store with code constants as defaults),
   `BranchScope`).
 - **Form Requests** (`app/Http/Requests/Auth/`, `.../Inventory/`,
   `.../Waste/`, `.../Counts/`, `.../Menu/`, `.../Sales/`,
-  `.../Reports/`, `.../Notifications/`) —
+  `.../Reports/`, `.../Notifications/`, `.../Admin/`) —
   validation, Arabic messages; writes authorize via the
   `inventory.manage` gate (everyone except kitchen staff) and review
   actions via `waste.review` / `count.approve` (owner + branch manager);
   menu writes via `menu.manage` (owner + manager), sales entry via
   `sales.manage` (manager only), reports via `reports.view`
-  (owner + manager + keeper).
+  (owner + manager + keeper), admin routes via `admin.manage`
+  (owner + admin).
 - **API Resources** (`app/Http/Resources/`) — response shapes; money fields
   are stripped for kitchen staff here, server-side.
 - **Enums** `App\Enums\UserRole` (role capabilities), `PurchaseOrderStatus`,
@@ -301,6 +362,32 @@ A change without its test is unfinished.
   Spec §13 demo verified end to end: 100 kg chicken PO, 500 burgers,
   7 kg spoiled, **−5 kg variance**. 181 tests pass (722 assertions),
   verified live against MySQL.
-- [ ] Phase 5 — AI, admin, launch
+- [x] **Phase 5 — Admin, hardening, launch prep (no AI)**: admin users /
+  branches / settings / audit-log endpoints (owner + admin only, last-owner
+  and self-delete/self-demote guards, branch-delete blockers); settings
+  store wiring the waste auto-approve limit (500 EGP) and variance tolerance
+  (3%) through the admin page with the class constants as defaults; rate
+  limits (10/min auth, 120/min data); queued password-reset mail (database
+  queue); `waffar:backup` command + daily schedule (7 sets kept); deploy
+  guide (`DEPLOY.md`) + `.env.production.example`. 217 tests pass
+  (868 assertions), verified live against MySQL. **AI insights engine NOT
+  started** — it is explicitly out of scope until the user asks for it.
+  **Sales still do NOT deduct stock** — consumption-based deduction remains
+  the open Phase 5 decision for the user.
+
+## Production-readiness checklist
+
+- [x] Admin endpoints, rate limits, queued mail, backups, deploy guide.
+- [ ] Hosting decision (Forge/VPS vs Railway) — see `DEPLOY.md`.
+- [ ] Domain + HTTPS for the API and the SPA; `SANCTUM_STATEFUL_DOMAINS`
+  must match the real SPA host.
+- [ ] SMTP credentials (mail is on the `log` driver until then).
+- [ ] Queue worker running supervised (`queue:work`) + scheduler
+  (`schedule:run`) so the nightly backup fires.
+- [ ] Backup storage location (local `storage/backups/` works; off-site
+  copies are a later step).
+- [ ] Change or delete the demo accounts (`Waffer@123`) before real use.
+- [ ] Decide: should sales deduct stock? (Currently they don't — see above.)
+- [ ] AI insights engine — NOT built; needs ~4 weeks of real data first.
 
 Full plan: `workspace/goals/waffar-inventory-and-waste-platform/files/waffar-backend-plan.md`.

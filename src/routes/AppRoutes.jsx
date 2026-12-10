@@ -30,7 +30,12 @@ import { SalesPage } from '../pages/app/Sales.jsx';
 import { SaleForm } from '../pages/app/SaleForm.jsx';
 import { SalesImportPage } from '../pages/app/SalesImport.jsx';
 import { ReportsPage } from '../pages/app/Reports.jsx';
-import { ComingSoon } from '../pages/ComingSoon.jsx';
+import { AdminUsersPage } from '../pages/app/AdminUsers.jsx';
+import { AdminUserForm } from '../pages/app/AdminUserForm.jsx';
+import { AdminBranchesPage } from '../pages/app/AdminBranches.jsx';
+import { AdminBranchForm } from '../pages/app/AdminBranchForm.jsx';
+import { AdminSettingsPage } from '../pages/app/AdminSettings.jsx';
+import { AdminAuditLogPage } from '../pages/app/AdminAuditLog.jsx';
 import { ROLES } from '../utils/roles.js';
 
 export default function AppRoutes() {
@@ -87,7 +92,7 @@ export default function AppRoutes() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/403" element={<Forbidden />} />
 
-          {/* Phase 3+ pages — ComingSoon until their phase lands */}
+          {/* App pages (Phases 3–5) */}
           <Route path="/inventory" element={<InventoryPage />} />
           <Route
             path="/purchases"
@@ -201,7 +206,76 @@ export default function AppRoutes() {
               </ProtectedRoute>
             }
           />
-          <Route path="/settings" element={<ComingSoon title="الإعدادات" phase={5} description="إعدادات الفروع والحدود والإشعارات." />} />
+          {/* Admin (Phase 5): owner + system admin only. The backend
+              `admin.manage` gate 403s every other role on /admin/*, so the
+              route guards match the backend — the permission matrix still
+              gives manager VIEW on these modules, which is a known mismatch
+              (see TODO §B5e): a manager sees the nav items but lands on /403. */}
+          <Route
+            path="/admin/users"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN]}>
+                <AdminUsersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/users/new"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN]}>
+                <AdminUserForm />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/users/:id/edit"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN]}>
+                <AdminUserForm />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/branches"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN]}>
+                <AdminBranchesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/branches/new"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN]}>
+                <AdminBranchForm />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/branches/:id/edit"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN]}>
+                <AdminBranchForm />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settings"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN]}>
+                <AdminSettingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/audit-log"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.ADMIN]}>
+                <AdminAuditLogPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/settings" element={<Navigate to="/admin/settings" replace />} />
           <Route
             path="/receiving"
             element={

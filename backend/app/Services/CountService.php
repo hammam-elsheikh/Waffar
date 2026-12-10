@@ -29,6 +29,7 @@ class CountService
         private readonly AuditLogger $audit,
         private readonly BranchScope $branches,
         private readonly StockService $stock,
+        private readonly SettingService $settings,
     ) {}
 
     public function createCount(array $data, User $user, Request $request): StockCount
@@ -130,7 +131,7 @@ class CountService
                 $ingredient = $item->ingredient;
                 $theoretical = $this->stock->stockForIngredient($ingredient->id, $count->branch_id);
                 $counted = (float) $item->counted_qty;
-                $variance = VarianceSnapshot::calculate($theoretical, $counted);
+                $variance = VarianceSnapshot::calculate($theoretical, $counted, $this->settings->varianceTolerance());
 
                 $this->adjustStock($count, $ingredient, $theoretical, $counted, $user);
 

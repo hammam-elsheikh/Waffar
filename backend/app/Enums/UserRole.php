@@ -105,6 +105,22 @@ enum UserRole: string
         return in_array($this, [self::Owner, self::BranchManager, self::StoreKeeper], true);
     }
 
+    /** Admin pages (users, branches, settings, audit log): owner + admin. */
+    public function canManageAdmin(): bool
+    {
+        return in_array($this, [self::Owner, self::Admin], true);
+    }
+
+    /**
+     * Admin pages, read-only: owner + admin + branch manager. The permission
+     * matrix gives manager VIEW on USERS, BRANCHES, SETTINGS and AUDIT_LOG;
+     * reads are branch-scoped for managers (see BranchScope).
+     */
+    public function canViewAdmin(): bool
+    {
+        return in_array($this, [self::Owner, self::Admin, self::BranchManager], true);
+    }
+
     /** @return list<string> */
     public static function publicRegistrationValues(): array
     {

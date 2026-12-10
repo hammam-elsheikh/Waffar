@@ -1,5 +1,9 @@
 <?php
 
+use App\Http\Controllers\Api\AdminAuditLogController;
+use App\Http\Controllers\Api\AdminBranchController;
+use App\Http\Controllers\Api\AdminSettingController;
+use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BranchController;
 use App\Http\Controllers\Api\CategoryController;
@@ -35,10 +39,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function (): void {
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:auth');
-    Route::post('register', [AuthController::class, 'register']);
+    Route::post('register', [AuthController::class, 'register'])->middleware('throttle:auth');
     Route::post('forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:auth');
     Route::get('password-reset/{token}', [PasswordResetController::class, 'verify']);
-    Route::post('reset-password', [PasswordResetController::class, 'reset']);
+    Route::post('reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:auth');
     Route::get('invitations/{token}', [InvitationController::class, 'show']);
     Route::post('invitations/{token}/accept', [InvitationController::class, 'accept']);
 
@@ -52,7 +56,7 @@ Route::prefix('auth')->group(function (): void {
 
 Route::get('branches', [BranchController::class, 'index']);
 
-Route::middleware('auth:sanctum')->group(function (): void {
+Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
     Route::get('inventory', [InventoryController::class, 'index']);
     Route::get('inventory/batches', [InventoryController::class, 'batches']);
     Route::get('inventory/expiring', [InventoryController::class, 'expiring']);
@@ -102,4 +106,25 @@ Route::middleware('auth:sanctum')->group(function (): void {
 
     Route::get('notifications', [NotificationController::class, 'index']);
     Route::post('notifications/read', [NotificationController::class, 'read']);
+
+    // Admin (Phase 5): reads are owner + admin + branch manager — the
+    // permission matrix gives manager VIEW on users, branches, settings
+    // and the audit log. Writes stay owner + admin only (admin.manage).
+    Route::prefix('admin')->middleware('can:admin.view')->group(function (): void {
+        Route::get('users', [AdminUserController::class, 'index']);
+        Route::get('users/{user}', [AdminUserController::class, 'show']);
+        Route::get('branches', [AdminBranchController::class, 'index']);
+        Route::get('branches/{branch}', [AdminBranchController::class, 'show']);
+        Route::get('settings', [AdminSettingController::class, 'index']);
+        Route::get('audit-log', [AdminAuditLogController::class, 'index']);
+    });
+    Route::prefix('admin')->middleware('can:admin.manage')->group(function (): void {
+        Route::post('users', [AdminUserController::class, 'store']);
+        Route::put('users/{user}', [AdminUserController::class, 'update']);
+        Route::delete('users/{user}', [AdminUserController::class, 'destroy']);
+        Route::post('branches', [AdminBranchController::class, 'store']);
+        Route::put('branches/{branch}', [AdminBranchController::class, 'update']);
+        Route::delete('branches/{branch}', [AdminBranchController::class, 'destroy']);
+        Route::put('settings', [AdminSettingController::class, 'update']);
+    });
 });

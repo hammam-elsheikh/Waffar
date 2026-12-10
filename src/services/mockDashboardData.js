@@ -285,3 +285,29 @@ export const MOCK_INSIGHTS = [
   { id: 'ai-2', severity: 'medium', title: 'فرع المحلة هدره أقل من طنطا بـ 31%', body: 'رغم مبيعات متقاربة. قارن وصفات التشغيل بين الفرعين — غالباً فرق في كميات التحضير.' },
   { id: 'ai-3', severity: 'info', title: 'الطماطم بتتلف قبل انتهاء صلاحيتها', body: 'خزّنها بعيد عن البصل، ودرجة حرارة التخزين المثالية ليها أقل من اللي في المخزن دلوقتي.' },
 ];
+
+// Admin settings (Phase 5): the four known keys with their code defaults.
+// `source` is 'default' until the admin stores a value.
+export const MOCK_SETTINGS = [
+  { key: 'waste_auto_approve_limit', value: 500, type: 'float', label: 'حد الاعتماد التلقائي للهدر (جنيه)', source: 'default' },
+  { key: 'variance_tolerance', value: 0.03, type: 'float', label: 'نسبة التسامح في الجرد (كسر، 0.03 = 3%)', source: 'default' },
+  { key: 'session_lifetime_minutes', value: 480, type: 'int', label: 'مدة الجلسة (دقيقة)', source: 'default' },
+  { key: 'low_stock_threshold', value: 5, type: 'float', label: 'حد المخزون المنخفض الافتراضي (كمية، عند غياب حد الصنف)', source: 'default' },
+];
+
+// Audit log (Phase 5): plausible rows synthesized from the demo activity —
+// logins, waste approvals, count approvals, purchase orders, admin changes.
+export const MOCK_AUDIT_LOG = [
+  { id: 12, userId: 'u-1', userName: 'أحمد المالك', userEmail: 'owner@waffer.test', userBranchId: null, action: 'admin.settings.updated', subjectType: null, subjectId: null, metadata: { keys: ['waste_auto_approve_limit'] }, ipAddress: '127.0.0.1', userAgent: null, createdAt: daysAgo(0, 1) },
+  { id: 11, userId: 'u-3', userName: 'خالد مدير الفرع', userEmail: 'manager@waffer.test', userBranchId: 'br-tanta', action: 'waste.approved', subjectType: 'waste_record', subjectId: 'w-07', metadata: null, ipAddress: '127.0.0.1', userAgent: null, createdAt: daysAgo(0, 3) },
+  { id: 10, userId: 'u-4', userName: 'سارة أمين المخزن', userEmail: 'keeper@waffer.test', userBranchId: 'br-tanta', action: 'inventory.receipt.created', subjectType: 'receipt', subjectId: 'r-1', metadata: null, ipAddress: '127.0.0.1', userAgent: null, createdAt: daysAgo(0, 5) },
+  { id: 9, userId: 'u-3', userName: 'خالد مدير الفرع', userEmail: 'manager@waffer.test', userBranchId: 'br-tanta', action: 'count.approved', subjectType: 'stock_count', subjectId: 'SC-87', metadata: null, ipAddress: '127.0.0.1', userAgent: null, createdAt: daysAgo(0, 8) },
+  { id: 8, userId: 'u-4', userName: 'سارة أمين المخزن', userEmail: 'keeper@waffer.test', userBranchId: 'br-tanta', action: 'count.submitted', subjectType: 'stock_count', subjectId: 'SC-88', metadata: null, ipAddress: '127.0.0.1', userAgent: null, createdAt: daysAgo(1, 2) },
+  { id: 7, userId: 'u-3', userName: 'خالد مدير الفرع', userEmail: 'manager@waffer.test', userBranchId: 'br-tanta', action: 'inventory.purchase_order.sent', subjectType: 'purchase_order', subjectId: 'PO-1041', metadata: null, ipAddress: '127.0.0.1', userAgent: null, createdAt: daysAgo(1, 4) },
+  { id: 6, userId: 'u-5', userName: 'يوسف المطبخ', userEmail: 'kitchen@waffer.test', userBranchId: 'br-tanta', action: 'waste.logged', subjectType: 'waste_record', subjectId: 'w-19', metadata: null, ipAddress: '127.0.0.1', userAgent: null, createdAt: daysAgo(1, 6) },
+  { id: 5, userId: 'u-2', userName: 'منى مدير النظام', userEmail: 'admin@waffer.test', userBranchId: null, action: 'admin.user.created', subjectType: 'user', subjectId: 'u-5', metadata: { role: 'kitchen_staff' }, ipAddress: '127.0.0.1', userAgent: null, createdAt: daysAgo(2, 1) },
+  { id: 4, userId: 'u-1', userName: 'أحمد المالك', userEmail: 'owner@waffer.test', userBranchId: null, action: 'auth.login', subjectType: null, subjectId: null, metadata: null, ipAddress: '127.0.0.1', userAgent: null, createdAt: daysAgo(2, 3) },
+  { id: 3, userId: 'u-4', userName: 'سارة أمين المخزن', userEmail: 'keeper@waffer.test', userBranchId: 'br-tanta', action: 'waste.logged', subjectType: 'waste_record', subjectId: 'w-18', metadata: null, ipAddress: '127.0.0.1', userAgent: null, createdAt: daysAgo(2, 5) },
+  { id: 2, userId: 'u-3', userName: 'خالد مدير الفرع', userEmail: 'manager@waffer.test', userBranchId: 'br-tanta', action: 'auth.login', subjectType: null, subjectId: null, metadata: null, ipAddress: '127.0.0.1', userAgent: null, createdAt: daysAgo(3, 1) },
+  { id: 1, userId: 'u-1', userName: 'أحمد المالك', userEmail: 'owner@waffer.test', userBranchId: null, action: 'admin.branch.created', subjectType: 'branch', subjectId: 'br-mahalla', metadata: null, ipAddress: '127.0.0.1', userAgent: null, createdAt: daysAgo(4, 2) },
+];

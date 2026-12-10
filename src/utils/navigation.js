@@ -4,7 +4,7 @@
  * backend still enforces access. Icons are Lucide components.
  * Routes that land in a later phase render the ComingSoon page for now.
  */
-import { BarChart3, Boxes, ClipboardList, Home, LayoutDashboard, Package, ReceiptText, Settings, ShoppingCart, Trash2, UtensilsCrossed } from 'lucide-react';
+import { BarChart3, Boxes, Building2, ClipboardList, History, Home, LayoutDashboard, Package, ReceiptText, Settings, ShoppingCart, Trash2, Users, UtensilsCrossed } from 'lucide-react';
 import { ACTIONS, MODULES, can } from './permissions.js';
 import { getHomePath } from './roles.js';
 
@@ -17,7 +17,10 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'reports', label: 'التقارير', icon: BarChart3, to: () => '/reports', module: MODULES.REPORTS },
   { id: 'waste', label: 'الهدر والتقارير', icon: Trash2, to: () => '/waste', module: MODULES.WASTE_LOG },
   { id: 'counts', label: 'الجرد', icon: ClipboardList, to: () => '/stock-counts', module: MODULES.STOCK_COUNT },
-  { id: 'settings', label: 'الإعدادات', icon: Settings, to: () => '/settings', module: MODULES.SETTINGS },
+  { id: 'users', label: 'المستخدمين', icon: Users, to: () => '/admin/users', module: MODULES.USERS },
+  { id: 'branches', label: 'الفروع', icon: Building2, to: () => '/admin/branches', module: MODULES.BRANCHES },
+  { id: 'audit-log', label: 'سجل التدقيق', icon: History, to: () => '/admin/audit-log', module: MODULES.AUDIT_LOG },
+  { id: 'settings', label: 'الإعدادات', icon: Settings, to: () => '/admin/settings', module: MODULES.SETTINGS },
 ]);
 
 /** Sidebar items the role may see (dashboard icon for the home entry). */

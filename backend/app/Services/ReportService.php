@@ -33,6 +33,7 @@ class ReportService
         private readonly StockService $stock,
         private readonly RecipeService $recipes,
         private readonly BranchScope $branches,
+        private readonly SettingService $settings,
     ) {}
 
     /** @return array{from: Carbon, to: Carbon} */
@@ -260,7 +261,7 @@ class ReportService
 
         $theoretical = round($stockAtFrom + $receipts - $waste - $consumption, 3);
         $actual = round($this->stock->stockForIngredient($ingredient->id, $branchId), 3);
-        $variance = VarianceSnapshot::calculate($theoretical, $actual);
+        $variance = VarianceSnapshot::calculate($theoretical, $actual, $this->settings->varianceTolerance());
 
         return [
             'ingredient_id' => $ingredient->id,
@@ -453,7 +454,7 @@ class ReportService
     public function toCsv(array $report): string
     {
         $handle = fopen('php://temp', 'r+');
-        fputs($handle, "\xEF\xBB\xBF");
+        fwrite($handle, "\xEF\xBB\xBF");
         fputcsv($handle, array_values($report['columns']));
 
         foreach ($report['rows'] as $row) {

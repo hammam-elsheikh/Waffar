@@ -8,6 +8,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -20,7 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Makes the API routes use the Sanctum session cookie (and enforce
         // the CSRF token) for requests coming from the SPA origin.
         $middleware->api(prepend: [
-            \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
+            EnsureFrontendRequestsAreStateful::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -41,12 +42,21 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })
     ->booting(function (): void {
-        // Brute-force protection on login / forgot-password. Relaxed in
-        // tests so the suite never trips on its own requests.
+        // Brute-force protection on login / register / forgot / reset.
+        // Relaxed in tests so the suite never trips on its own requests.
         RateLimiter::for('auth', function (Request $request) {
-            $maxAttempts = app()->environment('testing') ? 1000 : 5;
+            $maxAttempts = app()->environment('testing') ? 1000 : 10;
 
             return Limit::perMinute($maxAttempts)->by($request->ip());
+        });
+
+        // General API limit: 120 requests/minute per authenticated user
+        // (by IP for the rare unauthenticated call that reaches it).
+        // Relaxed in tests for the same reason as above.
+        RateLimiter::for('api', function (Request $request) {
+            $maxAttempts = app()->environment('testing') ? 10000 : 120;
+
+            return Limit::perMinute($maxAttempts)->by($request->user()?->id ?? $request->ip());
         });
     })
     ->create();

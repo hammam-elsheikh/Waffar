@@ -41,13 +41,15 @@ class VarianceSnapshot extends Model
      * Pure variance math: difference = counted − theoretical; the
      * percentage is against the theoretical stock (null when there is no
      * theoretical stock to compare against); the tolerance flag trips
-     * past 3% in either direction.
+     * past 3% in either direction. The tolerance comes from the admin
+     * settings store (SettingService) with this constant as the default.
      *
      * @return array{difference: float, difference_pct: float|null, exceeds_tolerance: bool}
      */
-    public static function calculate(float $theoretical, float $counted): array
+    public static function calculate(float $theoretical, float $counted, ?float $tolerance = null): array
     {
         $difference = round($counted - $theoretical, 3);
+        $tolerance ??= self::TOLERANCE;
 
         if ($theoretical > 0) {
             $ratio = $difference / $theoretical;
@@ -55,7 +57,7 @@ class VarianceSnapshot extends Model
             return [
                 'difference' => $difference,
                 'difference_pct' => round($ratio * 100, 2),
-                'exceeds_tolerance' => abs($ratio) > self::TOLERANCE,
+                'exceeds_tolerance' => abs($ratio) > $tolerance,
             ];
         }
 

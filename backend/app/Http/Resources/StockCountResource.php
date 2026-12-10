@@ -2,13 +2,15 @@
 
 namespace App\Http\Resources;
 
+use App\Models\StockCount;
 use App\Models\VarianceSnapshot;
+use App\Services\SettingService;
 use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @mixin \App\Models\StockCount
+ * @mixin StockCount
  *
  * Variance per item comes from the stored snapshot once the count is
  * approved; before that it is a live preview against the current stock,
@@ -28,7 +30,11 @@ class StockCountResource extends JsonResource
                 ? (float) $item->theoretical_qty
                 : $stock->stockForIngredient($item->ingredient_id, $this->branch_id);
 
-            $variance = VarianceSnapshot::calculate($theoretical, (float) $item->counted_qty);
+            $variance = VarianceSnapshot::calculate(
+                $theoretical,
+                (float) $item->counted_qty,
+                app(SettingService::class)->varianceTolerance(),
+            );
 
             return [
                 'ingredient_id' => $item->ingredient_id,

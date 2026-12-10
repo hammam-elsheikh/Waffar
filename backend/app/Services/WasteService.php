@@ -26,6 +26,7 @@ class WasteService
         private readonly AuditLogger $audit,
         private readonly BranchScope $branches,
         private readonly StockService $stock,
+        private readonly SettingService $settings,
     ) {}
 
     /**
@@ -57,7 +58,7 @@ class WasteService
                 'notes' => $data['notes'] ?? null,
             ]);
 
-            if (! $record->requiresReview()) {
+            if (! $record->requiresReview($this->settings->wasteAutoApproveLimit())) {
                 $this->deduct($record, $user);
                 $record->update(['status' => WasteStatus::Approved, 'deducted_at' => now()]);
             }
