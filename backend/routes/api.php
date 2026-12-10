@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BranchController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\IngredientController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\InvitationController;
@@ -61,6 +62,8 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
     Route::get('inventory/batches', [InventoryController::class, 'batches']);
     Route::get('inventory/expiring', [InventoryController::class, 'expiring']);
     Route::get('inventory/movements', [InventoryController::class, 'movements']);
+
+    Route::get('dashboard', [DashboardController::class, 'show']);
 
     Route::get('categories', [CategoryController::class, 'index']);
     Route::get('unit-conversions', [UnitConversionController::class, 'index']);

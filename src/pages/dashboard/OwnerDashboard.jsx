@@ -102,7 +102,7 @@ export function OwnerDashboard() {
                 </li>
               ))}
             </ul>
-            <p className="card__hint">ملاحظات تجريبية مبنية على قواعد بسيطة — محرك الذكاء الاصطناعي الكامل جاي في المرحلة ٤.</p>
+            <p className="card__hint">ملاحظات محسوبة من بياناتك الحقيقية — قواعد بسيطة على أرقام آخر ٣٠ يوم، مش ذكاء اصطناعي.</p>
           </DashboardCard>
         </div>
       </div>

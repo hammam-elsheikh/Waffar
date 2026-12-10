@@ -30,6 +30,7 @@ class CountService
         private readonly BranchScope $branches,
         private readonly StockService $stock,
         private readonly SettingService $settings,
+        private readonly NotificationService $notifications,
     ) {}
 
     public function createCount(array $data, User $user, Request $request): StockCount
@@ -104,7 +105,15 @@ class CountService
             ]);
         }
 
-        $count->update(['status' => CountStatus::PendingApproval, 'submitted_at' => now()]);
+        DB::transaction(function () use ($count) {
+            $count->update(['status' => CountStatus::PendingApproval, 'submitted_at' => now()]);
+            // The owner and the branch manager get a notification to act on.
+            $this->notifications->notifyCountSubmitted(
+                $count->fresh()->load('branch'),
+                $count->items()->count(),
+                $this->totalDiffPreview($count),
+            );
+        });
 
         $this->audit->log($user, 'count.submitted', $count, [], $request);
 
@@ -127,11 +136,14 @@ class CountService
         }
 
         DB::transaction(function () use ($count, $user) {
+            $totalDiff = 0.0;
+
             foreach ($count->items as $item) {
                 $ingredient = $item->ingredient;
                 $theoretical = $this->stock->stockForIngredient($ingredient->id, $count->branch_id);
                 $counted = (float) $item->counted_qty;
                 $variance = VarianceSnapshot::calculate($theoretical, $counted, $this->settings->varianceTolerance());
+                $totalDiff += $variance['difference'];
 
                 $this->adjustStock($count, $ingredient, $theoretical, $counted, $user);
 
@@ -153,6 +165,13 @@ class CountService
                 'approved_by' => $user->id,
                 'approved_at' => now(),
             ]);
+
+            // The keeper who submitted it gets a notification.
+            $this->notifications->notifyCountApproved(
+                $count->fresh()->load('branch'),
+                $count->items()->count(),
+                round($totalDiff, 3),
+            );
         });
 
         $this->audit->log($user, 'count.approved', $count, [], $request);
@@ -203,6 +222,22 @@ class CountService
                 'performed_by' => $user->id,
             ]);
         }
+    }
+
+    /**
+     * Live variance preview for a not-yet-approved count: counted minus
+     * the current on-hand stock per item, summed. Same math the resource
+     * shows the manager before approving.
+     */
+    private function totalDiffPreview(StockCount $count): float
+    {
+        $total = 0.0;
+        foreach ($count->items as $item) {
+            $total += (float) $item->counted_qty
+                - $this->stock->stockForIngredient($item->ingredient_id, $count->branch_id);
+        }
+
+        return round($total, 3);
     }
 
     private function replaceItems(StockCount $count, array $items): void

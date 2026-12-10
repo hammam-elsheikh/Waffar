@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, ClipboardList, Clock, Plus, Search, Trash2, X } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useBranch } from '../../context/BranchContext.jsx';
-import { getWaste, getWasteReasons, approveWaste, rejectWaste } from '../../services/wasteService.js';
+import { getWaste, getWasteReasons, approveWaste, rejectWaste, groupWasteRows } from '../../services/wasteService.js';
 import { BRANCH_ALL } from '../../services/mockDashboardData.js';
 import { formatEGP, timeAgo, WASTE_STATUS_META } from '../../utils/dashboard.js';
 import { ACTIONS, can, canSeeFinancials, MODULES } from '../../utils/permissions.js';
@@ -81,24 +81,36 @@ export function WastePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeBranchId]);
 
-  // Status, reason, and search filter client-side as the user types (the API has no name search).
-  const visible = useMemo(() => {
+  // Dish-waste lines collapse into one row per group ("N × dish"); the
+  // stat cards count events, not recipe lines. Status, reason, and search
+  // filter client-side as the user types (the API has no name search).
+  const grouped = useMemo(() => {
     if (!data) return [];
+    return groupWasteRows(data.records);
+  }, [data]);
+  const groupedSummary = useMemo(() => {
+    if (!summary) return [];
+    return groupWasteRows(summary.records);
+  }, [summary]);
+
+  const visible = useMemo(() => {
     const q = query.trim();
-    return data.records.filter((r) => {
+    return grouped.filter((r) => {
       if (statusFilter !== STATUS_FILTERS.ALL && r.status !== statusFilter) return false;
       if (reasonFilter && r.reasonId !== reasonFilter) return false;
-      if (q && !r.ingredientName.includes(q)) return false;
+      if (q && !(r.ingredientName.includes(q) || (r.displayName ?? '').includes(q))) return false;
       return true;
     });
-  }, [data, query, statusFilter, reasonFilter]);
+  }, [grouped, query, statusFilter, reasonFilter]);
 
   const handleReview = async (record, action) => {
-    setBusyId(record.id);
+    // A dish row reviews its whole group from any one line.
+    const reviewId = record.firstLineId ?? record.id;
+    setBusyId(reviewId);
     setActionError(null);
     try {
-      if (action === 'approve') await approveWaste(record.id, null, user?.role);
-      else await rejectWaste(record.id, null, user?.role);
+      if (action === 'approve') await approveWaste(reviewId, null, user?.role);
+      else await rejectWaste(reviewId, null, user?.role);
       await load();
     } catch (err) {
       setActionError(err?.message ?? 'حصلت مشكلة. جرّب تاني.');
@@ -116,7 +128,7 @@ export function WastePage() {
     );
   }
 
-  const pendingCount = summary.records.filter((r) => r.status === 'pending').length;
+  const pendingCount = groupedSummary.filter((r) => r.status === 'pending').length;
 
   return (
     <div className="dash">
@@ -127,10 +139,10 @@ export function WastePage() {
 
       <div className="stat-grid">
         {showMoney && (
-          <StatCard icon={Trash2} label="قيمة الهدر" value={formatEGP(summary.totalValue ?? 0)} sub={`${summary.recordsCount} سجل`} tone="error" />
+          <StatCard icon={Trash2} label="قيمة الهدر" value={formatEGP(summary.totalValue ?? 0)} sub={`${groupedSummary.length} سجل`} tone="error" />
         )}
         <StatCard icon={Clock} label="مستني مراجعة" value={pendingCount} sub="هدر فوق 500 ج" tone="warning" />
-        <StatCard icon={ClipboardList} label="عدد السجلات" value={summary.recordsCount} sub={branchName} />
+        <StatCard icon={ClipboardList} label="عدد السجلات" value={groupedSummary.length} sub={branchName} />
       </div>
 
       {canLog && (
@@ -150,7 +162,7 @@ export function WastePage() {
       <div className="inv-toolbar">
         <TextField
           id="waste-search"
-          label="ابحث عن خامة"
+          label="ابحث عن خامة أو طبق"
           icon={Search}
           placeholder="مثال: دجاج"
           value={query}
@@ -186,7 +198,7 @@ export function WastePage() {
           {visible.map((r) => (
             <DashboardCard
               key={r.id}
-              title={r.ingredientName}
+              title={r.displayName ?? r.ingredientName}
               action={<span className={`pill pill--${WASTE_STATUS_META[r.status]?.tone ?? 'warning'}`}>{r.statusLabel}</span>}
             >
               <p className="inv-card__meta">
@@ -197,6 +209,11 @@ export function WastePage() {
                   </>
                 )}
               </p>
+              {r.isDish && r.lines?.length > 0 && (
+                <p className="inv-card__meta">
+                  {r.lines.map((l) => `${l.ingredientName} ${formatQty(l.qty, l.baseUnit)}`).join(' · ')}
+                </p>
+              )}
               <p className="inv-card__meta">
                 سجّلها {r.recordedBy} · {timeAgo(r.createdAt)}
                 {data && r.branchName && activeBranchId === BRANCH_ALL && ` · ${r.branchName}`}
@@ -212,14 +229,14 @@ export function WastePage() {
                 <div className="card-actions">
                   <Button
                     variant="primary"
-                    loading={busyId === r.id}
+                    loading={busyId === (r.firstLineId ?? r.id)}
                     onClick={() => handleReview(r, 'approve')}
                   >
                     <Check size={18} aria-hidden /> اعتماد
                   </Button>
                   <Button
                     variant="outline"
-                    disabled={busyId === r.id}
+                    disabled={busyId === (r.firstLineId ?? r.id)}
                     onClick={() => handleReview(r, 'reject')}
                   >
                     <X size={18} aria-hidden /> رفض

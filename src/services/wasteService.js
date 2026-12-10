@@ -15,7 +15,13 @@
  * FEFO, and the mock derives it from the material's unit cost.
  */
 import { API_URL, apiRequest } from './api/client.js';
-import { BRANCH_ALL, MOCK_MATERIALS, MOCK_WASTE_RECORDS, WASTE_REASONS } from './mockDashboardData.js';
+import {
+  BRANCH_ALL,
+  MOCK_MATERIALS,
+  MOCK_RECIPES,
+  MOCK_WASTE_RECORDS,
+  WASTE_REASONS,
+} from './mockDashboardData.js';
 import { MOCK_BRANCHES } from './mockData.js';
 import { WASTE_AUTO_APPROVE_LIMIT, WASTE_STATUS_META } from '../utils/dashboard.js';
 import { canSeeFinancials } from '../utils/permissions.js';
@@ -46,6 +52,7 @@ const reasonLabel = (reasonId) => Object.values(WASTE_REASONS).find((r) => r.id 
 
 /** Shape the pages render (mock seed records already look like this). */
 function toPageRecord(r, showMoney) {
+  const isDish = Boolean(r.groupId);
   const base = {
     id: r.id,
     branchId: r.branchId,
@@ -65,6 +72,12 @@ function toPageRecord(r, showMoney) {
     deductedAt: r.deductedAt ?? null,
     notes: r.notes ?? null,
     createdAt: r.date,
+    isDish,
+    groupId: r.groupId ?? null,
+    menuItemId: r.menuItemId ?? null,
+    menuItemName: r.menuItemName ?? null,
+    dishQty: r.dishQty !== null && r.dishQty !== undefined ? Number(r.dishQty) : null,
+    displayName: isDish ? `${r.dishQty} × ${r.menuItemName}` : materialById(r.materialId)?.name ?? r.materialId,
   };
   // Kitchen: quantities only, never prices — same as the inventory service.
   return showMoney
@@ -106,7 +119,9 @@ async function getWasteMock(filters = {}, role) {
 
   const q = (search ?? '').trim();
   const visible = q
-    ? settled.filter((r) => (materialById(r.materialId)?.name ?? '').includes(q))
+    ? settled.filter(
+        (r) => (materialById(r.materialId)?.name ?? '').includes(q) || (r.menuItemName ?? '').includes(q),
+      )
     : settled;
 
   return {
@@ -121,13 +136,75 @@ async function getWasteReasonsMock() {
   return Object.values(WASTE_REASONS).map((r) => ({ id: r.id, label: r.label }));
 }
 
-async function logWasteMock({ branchId, ingredientId, reasonId, qty, notes, recordedBy }, role) {
+function nextGroupId(records) {
+  const max = records.reduce((acc, r) => {
+    const n = Number(String(r.groupId ?? '').replace(/^wg-/, ''));
+    return Number.isFinite(n) ? Math.max(acc, n) : acc;
+  }, 0);
+  return `wg-${String(max + 1).padStart(2, '0')}`;
+}
+
+async function logWasteMock({ branchId, type = 'material', ingredientId, menuItemId, reasonId, qty, notes, recordedBy }, role) {
   await delay();
   const showMoney = canSeeFinancials(role);
+  const records = getMockRecords();
+
+  // Dish waste: one record per recipe line, sharing a group id — same
+  // shape as the API. The limit applies to the total, not per line.
+  if (type === 'dish') {
+    const recipe = MOCK_RECIPES.find((r) => r.menuItemId === menuItemId && r.isActive);
+    if (!recipe) throw new Error('الطبق ده ملوش وصفة نشطة.');
+    const dish = MOCK_MENU_ITEMS.find((d) => d.id === menuItemId);
+    const groupId = nextGroupId(records);
+    const startId = records.reduce((acc, r) => {
+      const n = Number(String(r.id).replace(/^w-/, ''));
+      return Number.isFinite(n) ? Math.max(acc, n) : acc;
+    }, 0);
+    const lines = recipe.items.map((it, i) => {
+      const material = materialById(it.materialId);
+      return {
+        id: `w-${String(startId + 1 + i).padStart(2, '0')}`,
+        groupId,
+        menuItemId,
+        menuItemName: dish?.name ?? menuItemId,
+        dishQty: Number(qty),
+        branchId,
+        materialId: it.materialId,
+        qty: Number(it.qty) * Number(qty),
+        unitCost: Number(material?.unitCost ?? 0),
+        reason: reasonId,
+        date: new Date().toISOString(),
+        recordedBy: recordedBy ?? 'أنت',
+        notes: notes ?? null,
+      };
+    });
+    const total = lines.reduce((sum, l) => sum + l.qty * l.unitCost, 0);
+    const status = total > WASTE_AUTO_APPROVE_LIMIT ? 'pending' : 'approved';
+    lines.forEach((l) => {
+      l.status = status;
+      records.unshift(l);
+    });
+    writeStore(records);
+    return {
+      ...toPageRecord(lines[0], showMoney),
+      isDish: true,
+      groupId,
+      menuItemId,
+      menuItemName: dish?.name ?? menuItemId,
+      dishQty: Number(qty),
+      displayName: `${qty} × ${dish?.name ?? menuItemId}`,
+      grossValue: showMoney ? total : undefined,
+      lines: lines.map((l) => toPageRecord(l, showMoney)),
+      qty: Number(qty),
+      baseUnit: 'طبق',
+      ingredientName: `${qty} × ${dish?.name ?? menuItemId}`,
+    };
+  }
+
   const material = materialById(ingredientId);
   const gross = Number(qty) * Number(material?.unitCost ?? 0);
   const record = {
-    id: nextWasteId(getMockRecords()),
+    id: nextWasteId(records),
     branchId,
     materialId: ingredientId,
     qty: Number(qty),
@@ -138,7 +215,6 @@ async function logWasteMock({ branchId, ingredientId, reasonId, qty, notes, reco
     status: gross > WASTE_AUTO_APPROVE_LIMIT ? 'pending' : 'approved',
     notes: notes ?? null,
   };
-  const records = getMockRecords();
   records.unshift(record);
   writeStore(records);
   // Mock stock is static (computed from the frozen batches), so logging
@@ -152,16 +228,21 @@ async function reviewWasteMock(id, status, notes, role) {
   const record = records.find((r) => r.id === id);
   if (!record) throw new Error('سجل الهدر ده مش موجود.');
   if (record.status !== 'pending') throw new Error('سجل الهدر ده مش مستني مراجعة.');
-  record.status = status;
-  record.reviewedBy = 'أنت';
-  record.reviewedAt = new Date().toISOString();
-  record.reviewNotes = notes ?? null;
+  // A dish-waste line reviews its whole group at once — same as the API.
+  const group = record.groupId ? records.filter((r) => r.groupId === record.groupId) : [record];
+  group.forEach((r) => {
+    r.status = status;
+    r.reviewedBy = 'أنت';
+    r.reviewedAt = new Date().toISOString();
+    r.reviewNotes = notes ?? null;
+  });
   writeStore(records);
   return toPageRecord(record, canSeeFinancials(role));
 }
 
 /** Map one API record (snake_case) to the shape the pages render. */
 function mapRecord(w, showMoney) {
+  const isDish = w.group_id !== null && w.group_id !== undefined;
   const base = {
     id: w.id,
     branchId: w.branch_id,
@@ -181,11 +262,55 @@ function mapRecord(w, showMoney) {
     deductedAt: w.deducted_at ?? null,
     notes: w.notes ?? null,
     createdAt: w.created_at,
+    isDish,
+    groupId: w.group_id ?? null,
+    menuItemId: w.menu_item_id ?? null,
+    menuItemName: w.menu_item_name ?? null,
+    dishQty: w.dish_qty !== null && w.dish_qty !== undefined ? Number(w.dish_qty) : null,
+    displayName: isDish ? `${w.dish_qty} × ${w.menu_item_name}` : w.ingredient_name ?? '',
   };
   // Kitchen: the server already omits unit_cost/gross_value; keep the shape identical.
   return showMoney && w.unit_cost !== undefined
     ? { ...base, unitCost: Number(w.unit_cost), grossValue: Number(w.gross_value) }
     : base;
+}
+
+/**
+ * Collapse dish-waste lines into one display row per group ("N × dish"),
+ * so the list shows events, not recipe lines. Material records pass
+ * through unchanged. The row's `firstLineId` is what approve/reject
+ * act on — the server reviews the whole group from any one line.
+ */
+export function groupWasteRows(records) {
+  const rows = [];
+  const seen = new Map();
+  records.forEach((r) => {
+    if (!r.groupId) {
+      rows.push(r);
+      return;
+    }
+    if (!seen.has(r.groupId)) {
+      const row = {
+        ...r,
+        id: r.groupId,
+        firstLineId: r.id,
+        displayName: r.displayName ?? `${r.dishQty} × ${r.menuItemName}`,
+        ingredientName: r.displayName ?? `${r.dishQty} × ${r.menuItemName}`,
+        qty: r.dishQty ?? r.qty,
+        baseUnit: 'طبق',
+        lines: [],
+        grossValue: undefined,
+      };
+      seen.set(r.groupId, row);
+      rows.push(row);
+    }
+    const row = seen.get(r.groupId);
+    row.lines.push(r);
+    if (r.grossValue !== undefined) {
+      row.grossValue = (row.grossValue ?? 0) + r.grossValue;
+    }
+  });
+  return rows;
 }
 
 async function getWasteApi(filters = {}, role) {
@@ -197,9 +322,12 @@ async function getWasteApi(filters = {}, role) {
   const showMoney = canSeeFinancials(role) && data.total_value !== null;
   const records = (data.waste ?? []).map((w) => mapRecord(w, showMoney));
   // The API has no name search; filter client-side like the mock does.
+  // Dish lines match on the dish name as well as the ingredient name.
   const q = (search ?? '').trim();
   return {
-    records: q ? records.filter((r) => r.ingredientName.includes(q)) : records,
+    records: q
+      ? records.filter((r) => r.ingredientName.includes(q) || (r.displayName ?? '').includes(q))
+      : records,
     recordsCount: Number(data.records_count ?? records.length),
     totalValue: showMoney && data.total_value !== null && data.total_value !== undefined
       ? Number(data.total_value)
@@ -212,16 +340,44 @@ async function getWasteReasonsApi() {
   return (data.waste_reasons ?? []).map((r) => ({ id: r.id, label: r.label }));
 }
 
-async function logWasteApi({ branchId, ingredientId, reasonId, qty, notes }, role) {
+async function logWasteApi({ branchId, type = 'material', ingredientId, menuItemId, reasonId, qty, notes }, role) {
+  const showMoney = canSeeFinancials(role);
   const data = await apiRequest(
     {
       method: 'post',
       url: '/api/waste',
-      data: { branch_id: branchId, ingredient_id: ingredientId, reason_id: reasonId, qty, notes: notes ?? null },
+      data:
+        type === 'dish'
+          ? { branch_id: branchId, type: 'dish', menu_item_id: menuItemId, reason_id: reasonId, qty, notes: notes ?? null }
+          : { branch_id: branchId, ingredient_id: ingredientId, reason_id: reasonId, qty, notes: notes ?? null },
     },
     { needsCsrf: true },
   );
-  return mapRecord(data.waste, canSeeFinancials(role));
+
+  // Dish waste comes back as a group: the first line plus the group
+  // summary, shaped like one record for the result screen.
+  if (data.waste_group) {
+    const g = data.waste_group;
+    const first = mapRecord(data.waste, showMoney);
+    return {
+      ...first,
+      isDish: true,
+      groupId: g.group_id,
+      menuItemId: g.menu_item_id,
+      menuItemName: g.menu_item_name,
+      dishQty: Number(g.dish_qty),
+      displayName: `${g.dish_qty} × ${g.menu_item_name}`,
+      ingredientName: `${g.dish_qty} × ${g.menu_item_name}`,
+      qty: Number(g.dish_qty),
+      baseUnit: 'طبق',
+      status: g.status,
+      statusLabel: g.status_label,
+      grossValue: showMoney && g.total_value !== null && g.total_value !== undefined ? Number(g.total_value) : undefined,
+      lines: (g.records ?? []).map((w) => mapRecord(w, showMoney)),
+    };
+  }
+
+  return mapRecord(data.waste, showMoney);
 }
 
 async function reviewWasteApi(id, action, notes, role) {

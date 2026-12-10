@@ -1,8 +1,14 @@
 /**
- * Dashboard service — MOCK implementation (frontend-only phase).
- * Same pattern as authService: pages call these functions only, so moving to
- * the Laravel API means rewriting THIS file. All functions are async with a
- * small delay to mimic the network.
+ * Dashboard service — the dashboard pages call these functions only.
+ *
+ * - When `VITE_API_URL` is set, the Laravel API answers
+ *   (`GET /api/dashboard?branch_id=`, `GET /api/notifications`,
+ *   `POST /notifications/read`) and the snake_case responses are mapped
+ *   to the camelCase shapes the pages render. The server already strips
+ *   prices/costs for kitchen staff (spec §3.2); the mappers keep the same
+ *   stripping as a UX layer, so the page shape is identical in both modes.
+ * - Otherwise the mock implementation answers from the frozen mock data,
+ *   so the frontend works with zero backend for development and demos.
  *
  *   getOwnerDashboard(branchId | 'all')
  *   getManagerDashboard(branchId)
@@ -10,8 +16,9 @@
  *   getKitchenDashboard(branchId)
  *   getNotifications(branchId | 'all')
  *   markNotificationRead(id) / markAllNotificationsRead(branchId)
- *   searchAll(query, branchId | 'all')
+ *   searchAll(query, branchId | 'all') — mock only, out of scope for the API.
  */
+import { API_URL, apiRequest } from './api/client.js';
 import {
   BRANCH_ALL,
   MOCK_BATCHES,
@@ -95,7 +102,7 @@ function countsToApprove(branchId) {
   return MOCK_STOCK_COUNTS.filter((c) => inBranch(branchId)(c) && c.status === 'pending_approval');
 }
 
-export async function getOwnerDashboard(branchId = BRANCH_ALL) {
+async function getOwnerDashboardMock(branchId = BRANCH_ALL) {
   await delay();
   const batches = batchesIn(branchId);
   const waste = wasteIn(branchId);
@@ -136,7 +143,7 @@ export async function getOwnerDashboard(branchId = BRANCH_ALL) {
   };
 }
 
-export async function getManagerDashboard(branchId) {
+async function getManagerDashboardMock(branchId) {
   await delay();
   const batches = batchesIn(branchId);
   const expiring = expiringBatches(branchId, 14);
@@ -159,7 +166,7 @@ export async function getManagerDashboard(branchId) {
   };
 }
 
-export async function getKeeperDashboard(branchId) {
+async function getKeeperDashboardMock(branchId) {
   await delay();
   const batches = batchesIn(branchId);
   return {
@@ -174,7 +181,7 @@ export async function getKeeperDashboard(branchId) {
   };
 }
 
-export async function getKitchenDashboard(branchId) {
+async function getKitchenDashboardMock(branchId) {
   await delay();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -198,7 +205,7 @@ export async function getKitchenDashboard(branchId) {
   };
 }
 
-export async function getNotifications(branchId = BRANCH_ALL) {
+async function getNotificationsMock(branchId = BRANCH_ALL) {
   await delay(200);
   const read = new Set(readIds(NOTIFICATIONS_READ_KEY));
   return MOCK_NOTIFICATIONS.filter(inBranch(branchId))
@@ -206,16 +213,247 @@ export async function getNotifications(branchId = BRANCH_ALL) {
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 }
 
-export async function markNotificationRead(id) {
+async function markNotificationReadMock(id) {
   const read = new Set(readIds(NOTIFICATIONS_READ_KEY));
   read.add(id);
   writeIds(NOTIFICATIONS_READ_KEY, [...read]);
 }
 
-export async function markAllNotificationsRead(branchId = BRANCH_ALL) {
+async function markAllNotificationsReadMock(branchId = BRANCH_ALL) {
   const read = new Set(readIds(NOTIFICATIONS_READ_KEY));
   MOCK_NOTIFICATIONS.filter(inBranch(branchId)).forEach((n) => read.add(n.id));
   writeIds(NOTIFICATIONS_READ_KEY, [...read]);
+}
+
+/** Map one API batch row to the shape the dashboards render. */
+function mapBatch(b) {
+  return {
+    id: b.id,
+    material: {
+      id: b.material?.id ?? '',
+      name: b.material?.name ?? '',
+      baseUnit: b.material?.base_unit ?? '',
+    },
+    qtyRemaining: Number(b.qty_remaining ?? 0),
+    expiryDate: b.expiry_date ?? null,
+    daysLeft: b.days_left ?? null,
+    status: b.status ?? 'ok',
+  };
+}
+
+/** Map one API waste row to the shape the dashboards render. */
+function mapWasteRow(r) {
+  return {
+    id: r.id,
+    branchId: r.branch_id,
+    material: {
+      id: r.ingredient_id,
+      name: r.ingredient_name ?? '',
+      baseUnit: r.base_unit ?? '',
+    },
+    materialId: r.ingredient_id,
+    reason: r.reason_id,
+    reasonLabel: r.reason_label ?? '',
+    qty: Number(r.qty ?? 0),
+    unitCost: Number(r.unit_cost ?? 0),
+    recordedBy: r.recorded_by ?? '',
+    date: r.date ?? null,
+    status: r.status,
+    menuItemId: r.menu_item_id ?? null,
+    menuItemName: r.menu_item_name ?? null,
+    dishQty: r.dish_qty !== null && r.dish_qty !== undefined ? Number(r.dish_qty) : null,
+    groupId: r.group_id ?? null,
+  };
+}
+
+function mapReceipt(po) {
+  return {
+    id: po.id,
+    number: po.number,
+    supplier: { id: po.supplier?.id ?? '', name: po.supplier?.name ?? '' },
+    branchName: po.branch_name ?? '',
+    status: po.status,
+    items: (po.items ?? []).map((it) => ({ materialId: it.ingredient_id, qty: Number(it.qty ?? 0) })),
+  };
+}
+
+function mapLowStock(m) {
+  return {
+    id: m.material?.id ?? '',
+    name: m.material?.name ?? '',
+    category: m.material?.category ?? '',
+    baseUnit: m.material?.base_unit ?? '',
+    parLevel: Number(m.material?.par_level ?? 0),
+    stock: Number(m.stock ?? 0),
+  };
+}
+
+async function getOwnerDashboardApi(branchId = BRANCH_ALL) {
+  const { dashboard: d } = await apiRequest({
+    method: 'get',
+    url: '/api/dashboard',
+    params: { branch_id: branchId },
+  });
+  return {
+    branchId: d.branch_id ?? BRANCH_ALL,
+    inventoryValue: Number(d.inventory_value ?? 0),
+    wasteCost: Number(d.waste_cost ?? 0),
+    wasteRecords: Number(d.waste_records ?? 0),
+    wasteByReason: (d.waste_by_reason ?? []).map((r) => ({
+      reason: r.reason_id,
+      label: r.label,
+      cost: Number(r.cost),
+      pct: Number(r.pct),
+    })),
+    branchComparison: (d.branch_comparison ?? []).map((row) => ({
+      branchId: row.branch_id,
+      branchName: row.branch_name,
+      inventoryValue: Number(row.inventory_value ?? 0),
+      wasteCost: Number(row.waste_cost ?? 0),
+      wasteRecords: Number(row.waste_records ?? 0),
+      lowStock: Number(row.low_stock ?? 0),
+      expiring: Number(row.expiring ?? 0),
+    })),
+    topWasted: (d.top_wasted ?? []).map((t) => ({
+      material: { id: t.material?.id ?? '', name: t.material?.name ?? '', category: t.material?.category ?? '' },
+      cost: Number(t.cost ?? 0),
+    })),
+    pendingReviews: Number(d.pending_reviews ?? 0),
+    pendingCounts: Number(d.pending_counts ?? 0),
+    insights: (d.insights ?? []).map((i) => ({ id: i.id, severity: i.severity, title: i.title, body: i.body })),
+  };
+}
+
+async function getManagerDashboardApi(branchId) {
+  const { dashboard: d } = await apiRequest({
+    method: 'get',
+    url: '/api/dashboard',
+    params: { branch_id: branchId },
+  });
+  return {
+    branchId: d.branch_id ?? branchId,
+    branchName: d.branch_name ?? '',
+    neededToday: {
+      expiring: (d.expiring ?? []).map(mapBatch),
+      receipts: (d.pending_receipts ?? []).map(mapReceipt),
+      counts: (d.counts_to_approve ?? []).map((c) => ({
+        id: c.id,
+        number: c.number,
+        itemsCount: Number(c.items_count ?? 0),
+        totalDiffKg: Number(c.total_diff_kg ?? 0),
+      })),
+      lowStock: (d.low_stock ?? []).map(mapLowStock),
+    },
+    wasteCost: Number(d.waste_cost ?? 0),
+    inventoryValue: Number(d.inventory_value ?? 0),
+    pendingReviews: (d.pending_reviews_list ?? []).map(mapWasteRow),
+    recentWaste: (d.recent_waste ?? []).map(mapWasteRow),
+  };
+}
+
+async function getKeeperDashboardApi(branchId) {
+  const { dashboard: d } = await apiRequest({
+    method: 'get',
+    url: '/api/dashboard',
+    params: { branch_id: branchId },
+  });
+  return {
+    branchId: d.branch_id ?? branchId,
+    branchName: d.branch_name ?? '',
+    pendingReceipts: (d.pending_receipts ?? []).map(mapReceipt),
+    lowStock: (d.low_stock ?? []).map(mapLowStock),
+    expiring: (d.expiring ?? []).map(mapBatch),
+    inventoryValue: Number(d.inventory_value ?? 0),
+    materialsCount: Number(d.materials_count ?? 0),
+    batchesCount: Number(d.batches_count ?? 0),
+  };
+}
+
+async function getKitchenDashboardApi(branchId) {
+  const { dashboard: d } = await apiRequest({
+    method: 'get',
+    url: '/api/dashboard',
+    params: { branch_id: branchId },
+  });
+  return {
+    branchId: d.branch_id ?? branchId,
+    branchName: d.branch_name ?? '',
+    todayWaste: (d.today_waste ?? []).map((r) => {
+      const row = mapWasteRow(r);
+      // Kitchen never receives money fields from the server; make sure
+      // the shape carries no cost even if the payload ever did.
+      delete row.unitCost;
+      return row;
+    }),
+    expiringSoon: (d.expiring_soon ?? []).map(mapBatch),
+    menuItems: (d.menu_items ?? []).map((m) => ({ id: m.id, name: m.name, category: m.category })),
+  };
+}
+
+async function getNotificationsApi(branchId = BRANCH_ALL) {
+  const data = await apiRequest({
+    method: 'get',
+    url: '/api/notifications',
+    params: { branch_id: branchId },
+  });
+  return (data.notifications ?? []).map((n) => ({
+    id: n.id,
+    type: n.type,
+    title: n.title,
+    body: n.body,
+    link: n.link,
+    branchId: n.branch_id,
+    branchName: n.branch_name ?? '',
+    createdAt: n.created_at,
+    read: n.read_at !== null && n.read_at !== undefined,
+  }));
+}
+
+async function markNotificationReadApi(id) {
+  await apiRequest(
+    { method: 'post', url: '/api/notifications/read', data: { id } },
+    { needsCsrf: true },
+  );
+}
+
+async function markAllNotificationsReadApi(branchId = BRANCH_ALL) {
+  await apiRequest(
+    {
+      method: 'post',
+      url: '/api/notifications/read',
+      params: { branch_id: branchId },
+      data: { all: true },
+    },
+    { needsCsrf: true },
+  );
+}
+
+export async function getOwnerDashboard(branchId = BRANCH_ALL) {
+  return API_URL ? getOwnerDashboardApi(branchId) : getOwnerDashboardMock(branchId);
+}
+
+export async function getManagerDashboard(branchId) {
+  return API_URL ? getManagerDashboardApi(branchId) : getManagerDashboardMock(branchId);
+}
+
+export async function getKeeperDashboard(branchId) {
+  return API_URL ? getKeeperDashboardApi(branchId) : getKeeperDashboardMock(branchId);
+}
+
+export async function getKitchenDashboard(branchId) {
+  return API_URL ? getKitchenDashboardApi(branchId) : getKitchenDashboardMock(branchId);
+}
+
+export async function getNotifications(branchId = BRANCH_ALL) {
+  return API_URL ? getNotificationsApi(branchId) : getNotificationsMock(branchId);
+}
+
+export async function markNotificationRead(id) {
+  return API_URL ? markNotificationReadApi(id) : markNotificationReadMock(id);
+}
+
+export async function markAllNotificationsRead(branchId = BRANCH_ALL) {
+  return API_URL ? markAllNotificationsReadApi(branchId) : markAllNotificationsReadMock(branchId);
 }
 
 export async function searchAll(query, branchId = BRANCH_ALL) {

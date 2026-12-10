@@ -6,6 +6,7 @@ use App\Enums\WasteStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 class WasteRecord extends Model
 {
@@ -23,7 +24,8 @@ class WasteRecord extends Model
     public const AUTO_APPROVE_LIMIT = 500.00;
 
     protected $fillable = [
-        'id', 'branch_id', 'ingredient_id', 'reason_id', 'qty', 'unit_cost',
+        'id', 'branch_id', 'ingredient_id', 'menu_item_id', 'dish_qty', 'group_id',
+        'reason_id', 'qty', 'unit_cost',
         'gross_value', 'status', 'recorded_by', 'reviewed_by', 'reviewed_at',
         'review_notes', 'deducted_at', 'notes',
     ];
@@ -32,6 +34,7 @@ class WasteRecord extends Model
     {
         return [
             'qty' => 'float',
+            'dish_qty' => 'float',
             'unit_cost' => 'float',
             'gross_value' => 'float',
             'status' => WasteStatus::class,
@@ -53,6 +56,33 @@ class WasteRecord extends Model
     public function canBeReviewed(): bool
     {
         return $this->status->canBeReviewed();
+    }
+
+    /** A dish waste record: one line of a wasted dish (see groupRecords). */
+    public function isDishWaste(): bool
+    {
+        return $this->group_id !== null;
+    }
+
+    /**
+     * All records of this dish-waste group (itself included). A material
+     * waste record is its own group of one, so callers can treat every
+     * record uniformly when approving/rejecting.
+     *
+     * @return Collection<int, self>
+     */
+    public function groupRecords()
+    {
+        if ($this->group_id === null) {
+            return collect([$this]);
+        }
+
+        return self::query()->where('group_id', $this->group_id)->orderBy('id')->get();
+    }
+
+    public function menuItem(): BelongsTo
+    {
+        return $this->belongsTo(MenuItem::class);
     }
 
     public function branch(): BelongsTo

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Boxes, ClipboardCheck, ClipboardList, Package, Trash2 } from 'lucide-react';
+import { Boxes, ClipboardCheck, Package, Trash2 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useBranch } from '../../context/BranchContext.jsx';
 import { getManagerDashboard } from '../../services/dashboardService.js';
@@ -193,10 +193,6 @@ export function ManagerDashboard() {
           </DashboardCard>
         </div>
       </div>
-
-      <p className="card__hint">
-        <ClipboardList size={14} aria-hidden /> زراير «استلام» و«مراجعة» بتفتح صفحات المرحلة ٣ — لسه قيد التنفيذ.
-      </p>
     </div>
   );
 }

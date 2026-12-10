@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Enums\MovementType;
 use App\Enums\WasteStatus;
 use App\Models\Ingredient;
+use App\Models\MenuItem;
 use App\Models\User;
+use App\Models\WasteReason;
 use App\Models\WasteRecord;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +29,8 @@ class WasteService
         private readonly BranchScope $branches,
         private readonly StockService $stock,
         private readonly SettingService $settings,
+        private readonly NotificationService $notifications,
+        private readonly RecipeService $recipes,
     ) {}
 
     /**
@@ -61,6 +65,12 @@ class WasteService
             if (! $record->requiresReview($this->settings->wasteAutoApproveLimit())) {
                 $this->deduct($record, $user);
                 $record->update(['status' => WasteStatus::Approved, 'deducted_at' => now()]);
+            } else {
+                // Big waste waits for a review — the owner and the branch
+                // manager get a notification to act on.
+                $this->notifications->notifyWasteReview(
+                    $record->load(['ingredient.baseUnit', 'reason']),
+                );
             }
 
             return $record->fresh();
@@ -71,44 +81,156 @@ class WasteService
         return $record->load(['ingredient', 'reason', 'branch', 'recordedBy']);
     }
 
-    /** Approve a pending record: deduct the stock, then mark it approved. */
+    /**
+     * Log wasted dishes. One waste record per recipe line, all sharing a
+     * group id plus the menu item and the dish quantity, so the list shows
+     * "N × dish" and approval acts on the whole group at once.
+     *
+     * The auto-approve limit applies to the TOTAL (dish cost × qty), not
+     * per line. Every line is priced and stock-checked BEFORE anything is
+     * created or deducted, so insufficient stock in any ingredient fails
+     * the whole request with 422 and nothing moves.
+     *
+     * @return array<int, WasteRecord>
+     */
+    public function logDishWaste(array $data, User $user, Request $request): array
+    {
+        $this->branches->ensureAccess($user, $data['branch_id']);
+
+        $item = MenuItem::findOrFail($data['menu_item_id']);
+        $dishQty = (int) $data['qty'];
+        $recipe = $this->recipes->activeRecipe($item);
+
+        if ($recipe === null) {
+            throw ValidationException::withMessages([
+                'menu_item_id' => "الطبق «{$item->name}» ملوش وصفة نشطة — عرّف الوصفة الأول.",
+            ]);
+        }
+
+        $lines = [];
+        $totalGross = 0.0;
+        foreach ($recipe->items()->with('ingredient.baseUnit')->get() as $recipeItem) {
+            $ingredient = $recipeItem->ingredient;
+            $lineQty = round((float) $recipeItem->qty * $dishQty, 3);
+            // fefoUnitCost throws 422 when the branch lacks the stock.
+            $unitCost = $this->stock->fefoUnitCost($ingredient, $data['branch_id'], $lineQty);
+            $gross = round($lineQty * $unitCost, 2);
+            $totalGross += $gross;
+            $lines[] = ['ingredient' => $ingredient, 'qty' => $lineQty, 'unit_cost' => $unitCost, 'gross' => $gross];
+        }
+        $totalGross = round($totalGross, 2);
+
+        $groupId = $this->nextGroupId();
+        $needsReview = $totalGross > $this->settings->wasteAutoApproveLimit();
+
+        $records = DB::transaction(function () use ($data, $user, $item, $dishQty, $lines, $groupId, $needsReview) {
+            $created = [];
+            foreach ($lines as $line) {
+                $record = WasteRecord::create([
+                    'id' => $this->nextWasteId(),
+                    'group_id' => $groupId,
+                    'menu_item_id' => $item->id,
+                    'dish_qty' => $dishQty,
+                    'branch_id' => $data['branch_id'],
+                    'ingredient_id' => $line['ingredient']->id,
+                    'reason_id' => $data['reason_id'],
+                    'qty' => $line['qty'],
+                    'unit_cost' => $line['unit_cost'],
+                    'gross_value' => $line['gross'],
+                    'status' => $needsReview ? WasteStatus::Pending : WasteStatus::Approved,
+                    'recorded_by' => $user->id,
+                    'notes' => $data['notes'] ?? null,
+                    'deducted_at' => $needsReview ? null : now(),
+                ]);
+
+                if (! $needsReview) {
+                    $this->deduct($record, $user);
+                }
+
+                $created[] = $record;
+            }
+
+            return $created;
+        });
+
+        if ($needsReview) {
+            $reason = WasteReason::find($data['reason_id']);
+            $this->notifications->notifyDishWasteReview(
+                $item,
+                $dishQty,
+                $totalGross,
+                $reason?->label ?? '',
+                $data['branch_id'],
+            );
+        }
+
+        $this->audit->log($user, 'waste.logged', $records[0], [
+            'gross_value' => $totalGross,
+            'group_id' => $groupId,
+            'menu_item_id' => $item->id,
+            'dish_qty' => $dishQty,
+        ], $request);
+
+        return collect($records)
+            ->map(fn (WasteRecord $r) => $r->fresh()->load(['ingredient', 'reason', 'branch', 'recordedBy', 'menuItem']))
+            ->all();
+    }
+
+    /**
+     * Approve a pending record: deduct the stock, then mark it approved.
+     * A dish-waste line approves its whole group at once — every line is
+     * deducted and approved together.
+     */
     public function approveWaste(WasteRecord $record, User $user, ?string $reviewNotes, Request $request): WasteRecord
     {
         $this->branches->ensureAccess($user, $record->branch_id);
-        $this->ensureReviewable($record);
+        $records = $record->groupRecords();
+        foreach ($records as $groupRecord) {
+            $this->ensureReviewable($groupRecord);
+        }
 
-        DB::transaction(function () use ($record, $user, $reviewNotes) {
-            $this->deduct($record, $user);
-            $record->update([
-                'status' => WasteStatus::Approved,
-                'reviewed_by' => $user->id,
-                'reviewed_at' => now(),
-                'review_notes' => $reviewNotes,
-                'deducted_at' => now(),
-            ]);
+        DB::transaction(function () use ($records, $user, $reviewNotes) {
+            foreach ($records as $groupRecord) {
+                $this->deduct($groupRecord, $user);
+                $groupRecord->update([
+                    'status' => WasteStatus::Approved,
+                    'reviewed_by' => $user->id,
+                    'reviewed_at' => now(),
+                    'review_notes' => $reviewNotes,
+                    'deducted_at' => now(),
+                ]);
+            }
         });
 
-        $this->audit->log($user, 'waste.approved', $record, [], $request);
+        $this->audit->log($user, 'waste.approved', $record, ['group_id' => $record->group_id], $request);
 
-        return $record->fresh()->load(['ingredient', 'reason', 'branch', 'recordedBy', 'reviewedBy']);
+        return $record->fresh()->load(['ingredient', 'reason', 'branch', 'recordedBy', 'reviewedBy', 'menuItem']);
     }
 
-    /** Reject a pending record: no stock moves, the record just closes. */
+    /**
+     * Reject a pending record: no stock moves, the record just closes.
+     * A dish-waste line rejects its whole group at once.
+     */
     public function rejectWaste(WasteRecord $record, User $user, ?string $reviewNotes, Request $request): WasteRecord
     {
         $this->branches->ensureAccess($user, $record->branch_id);
-        $this->ensureReviewable($record);
+        $records = $record->groupRecords();
+        foreach ($records as $groupRecord) {
+            $this->ensureReviewable($groupRecord);
+        }
 
-        $record->update([
-            'status' => WasteStatus::Rejected,
-            'reviewed_by' => $user->id,
-            'reviewed_at' => now(),
-            'review_notes' => $reviewNotes,
-        ]);
+        foreach ($records as $groupRecord) {
+            $groupRecord->update([
+                'status' => WasteStatus::Rejected,
+                'reviewed_by' => $user->id,
+                'reviewed_at' => now(),
+                'review_notes' => $reviewNotes,
+            ]);
+        }
 
-        $this->audit->log($user, 'waste.rejected', $record, [], $request);
+        $this->audit->log($user, 'waste.rejected', $record, ['group_id' => $record->group_id], $request);
 
-        return $record->fresh()->load(['ingredient', 'reason', 'branch', 'recordedBy', 'reviewedBy']);
+        return $record->fresh()->load(['ingredient', 'reason', 'branch', 'recordedBy', 'reviewedBy', 'menuItem']);
     }
 
     /** Deduct the record's quantity FEFO, one movement row per batch. */
@@ -145,5 +267,17 @@ class WasteService
             ->max();
 
         return 'w-'.str_pad((string) (($max ?? 0) + 1), 2, '0', STR_PAD_LEFT);
+    }
+
+    /** Next dish-waste group id in the wg-## sequence. */
+    private function nextGroupId(): string
+    {
+        $max = WasteRecord::withTrashed()
+            ->where('group_id', 'like', 'wg-%')
+            ->get()
+            ->map(fn (WasteRecord $record) => (int) ltrim(substr((string) $record->group_id, 3), '0'))
+            ->max();
+
+        return 'wg-'.str_pad((string) (($max ?? 0) + 1), 2, '0', STR_PAD_LEFT);
     }
 }

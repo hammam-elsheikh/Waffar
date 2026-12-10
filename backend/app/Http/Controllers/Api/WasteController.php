@@ -26,7 +26,7 @@ class WasteController extends Controller
         $showMoney = $request->user()->canSeeFinancials();
 
         $records = WasteRecord::query()
-            ->with(['ingredient', 'reason', 'branch', 'recordedBy', 'reviewedBy'])
+            ->with(['ingredient', 'reason', 'branch', 'recordedBy', 'reviewedBy', 'menuItem'])
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
             ->when($request->query('reason_id'), fn ($query, $reason) => $query->where('reason_id', $reason))
@@ -43,7 +43,32 @@ class WasteController extends Controller
 
     public function store(StoreWasteRequest $request): JsonResponse
     {
-        $record = $this->waste->logWaste($request->validated(), $request->user(), $request);
+        $data = $request->validated();
+
+        if (($data['type'] ?? 'material') === 'dish') {
+            $records = $this->waste->logDishWaste($data, $request->user(), $request);
+            $first = $records[0];
+            $showMoney = $request->user()->canSeeFinancials();
+
+            return response()->json(
+                [
+                    'waste' => new WasteResource($first),
+                    'waste_group' => [
+                        'group_id' => $first->group_id,
+                        'menu_item_id' => $first->menu_item_id,
+                        'menu_item_name' => $first->menuItem?->name,
+                        'dish_qty' => (float) $first->dish_qty,
+                        'status' => $first->status->value,
+                        'status_label' => $first->status->label(),
+                        'total_value' => $showMoney ? round(collect($records)->sum('gross_value'), 2) : null,
+                        'records' => WasteResource::collection($records),
+                    ],
+                ],
+                Response::HTTP_CREATED,
+            );
+        }
+
+        $record = $this->waste->logWaste($data, $request->user(), $request);
 
         return response()->json(
             ['waste' => new WasteResource($record)],
@@ -56,7 +81,7 @@ class WasteController extends Controller
         $this->branches->ensureAccess($request->user(), $wasteRecord->branch_id);
 
         return response()->json([
-            'waste' => new WasteResource($wasteRecord->load(['ingredient', 'reason', 'branch', 'recordedBy', 'reviewedBy'])),
+            'waste' => new WasteResource($wasteRecord->load(['ingredient', 'reason', 'branch', 'recordedBy', 'reviewedBy', 'menuItem'])),
         ]);
     }
 

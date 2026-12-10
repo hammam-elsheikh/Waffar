@@ -126,7 +126,7 @@ export function KitchenDashboard() {
                 </li>
               ))}
             </ul>
-            <p className="card__hint">الوصفات وتكلفة كل طبق جايين في المرحلة ٤.</p>
+            <p className="card__hint">دوس على أي طبق في صفحة المنيو عشان تشوف مكوناته.</p>
           </DashboardCard>
         </div>
       </div>
