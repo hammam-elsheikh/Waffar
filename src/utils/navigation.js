@@ -4,7 +4,7 @@
  * backend still enforces access. Icons are Lucide components.
  * Routes that land in a later phase render the ComingSoon page for now.
  */
-import { Boxes, ClipboardList, Home, LayoutDashboard, Package, Settings, ShoppingCart, Trash2, UtensilsCrossed } from 'lucide-react';
+import { BarChart3, Boxes, ClipboardList, Home, LayoutDashboard, Package, ReceiptText, Settings, ShoppingCart, Trash2, UtensilsCrossed } from 'lucide-react';
 import { ACTIONS, MODULES, can } from './permissions.js';
 import { getHomePath } from './roles.js';
 
@@ -13,6 +13,8 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'inventory', label: 'المخزون', icon: Boxes, to: () => '/inventory', module: MODULES.INVENTORY },
   { id: 'purchases', label: 'المشتريات', icon: ShoppingCart, to: () => '/purchases', module: MODULES.PURCHASE_ORDERS },
   { id: 'menu', label: 'المنيو', icon: UtensilsCrossed, to: () => '/menu', module: MODULES.MENU_ITEMS },
+  { id: 'sales', label: 'المبيعات', icon: ReceiptText, to: () => '/sales', module: MODULES.SALES },
+  { id: 'reports', label: 'التقارير', icon: BarChart3, to: () => '/reports', module: MODULES.REPORTS },
   { id: 'waste', label: 'الهدر والتقارير', icon: Trash2, to: () => '/waste', module: MODULES.WASTE_LOG },
   { id: 'counts', label: 'الجرد', icon: ClipboardList, to: () => '/stock-counts', module: MODULES.STOCK_COUNT },
   { id: 'settings', label: 'الإعدادات', icon: Settings, to: () => '/settings', module: MODULES.SETTINGS },
@@ -35,6 +37,7 @@ export function getBottomNavItems(role) {
 /** Quick actions in the "+" sheet, filtered by what the role may create. */
 export const QUICK_ACTIONS = Object.freeze([
   { id: 'receive', label: 'استلام بضاعة', hint: 'سجّل اللي وصل من المورد', icon: Package, to: '/receiving', module: MODULES.RECEIVING },
+  { id: 'sale', label: 'تسجيل بيع', hint: 'سجّل مبيعات طبق', icon: ReceiptText, to: '/sales/new', module: MODULES.SALES },
   { id: 'waste', label: 'تسجيل هدر', hint: 'خامة اتلفت أو انتهت', icon: Trash2, to: '/waste/new', module: MODULES.WASTE_LOG },
   { id: 'count', label: 'بدء جرد', hint: 'عدّ المخزن وقارنه', icon: ClipboardList, to: '/stock-count/new', module: MODULES.STOCK_COUNT },
 ]);

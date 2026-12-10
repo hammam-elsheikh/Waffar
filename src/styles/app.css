@@ -1195,3 +1195,218 @@
 .diff--pos {
   color: var(--color-primary);
 }
+
+/* Phase 4 — Menu, Sales, Reports pages. */
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1rem;
+}
+
+.menu-card {
+  padding: 1rem 1.1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.menu-card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.menu-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.menu-card__head .pill {
+  margin-inline-end: 0.35rem;
+}
+
+.menu-card__price {
+  font-size: 1.25rem;
+  white-space: nowrap;
+}
+
+.menu-card__cost {
+  display: flex;
+  gap: 1.5rem;
+  margin: 0.75rem 0 0;
+}
+
+.menu-card__cost dt {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.menu-card__cost dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.menu-card__hint {
+  margin: 0.75rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.menu-card__confirm {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.menu-card__confirm p {
+  margin: 0 0 0.5rem;
+}
+
+.recipe-view {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.recipe-version h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.recipe-version__meta {
+  margin: 0 0 0.5rem;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.recipe-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.recipe-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.recipe-list li:last-child {
+  border-bottom: 0;
+}
+
+.recipe-fieldset {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+}
+
+.recipe-fieldset legend {
+  padding: 0 0.5rem;
+  font-weight: var(--weight-semibold);
+}
+
+.recipe-row {
+  display: grid;
+  grid-template-columns: 1fr 140px 44px;
+  gap: 0.75rem;
+  align-items: end;
+  margin-bottom: 0.75rem;
+}
+
+.recipe-row .field {
+  margin-bottom: 0;
+}
+
+.sale-result {
+  max-width: 640px;
+  padding: 1rem 1.1rem;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.sale-result__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+  font-weight: var(--weight-semibold);
+  color: var(--color-primary);
+}
+
+.sale-result__details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+}
+
+.sale-result__details dt {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.sale-result__details dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.sale-preview {
+  padding: 0.75rem 1rem;
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-md);
+}
+
+.sale-preview p {
+  margin: 0.25rem 0;
+}
+
+.import-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.import-preview {
+  margin-top: 1.5rem;
+}
+
+.import-preview h3 {
+  margin: 1.25rem 0 0.5rem;
+}
+
+.import-errors {
+  margin: 0.5rem 0;
+  padding-inline-start: 1.25rem;
+  color: var(--color-error);
+  line-height: 1.8;
+}
+
+.report-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0.75rem;
+  font-size: 1.15rem;
+}
+
+.report-totals {
+  margin: 0.75rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.92rem;
+}
+
+.row--flagged {
+  background: var(--color-error-soft);
+}

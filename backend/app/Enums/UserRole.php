@@ -69,6 +69,42 @@ enum UserRole: string
         return in_array($this, [self::Owner, self::BranchManager], true);
     }
 
+    /**
+     * Menu items and recipes: owner and branch managers manage them
+     * (matrix MENU_ITEMS: FULL, FULL, NONE, VIEW, NONE). Kitchen staff
+     * may view menu names only — never prices.
+     */
+    public function canManageMenu(): bool
+    {
+        return in_array($this, [self::Owner, self::BranchManager], true);
+    }
+
+    public function canViewMenu(): bool
+    {
+        return in_array($this, [self::Owner, self::BranchManager, self::KitchenStaff], true);
+    }
+
+    /**
+     * Sales entry: branch managers only (matrix SALES: VIEW, FULL, NONE,
+     * NONE, NONE). The owner reads sales; the keeper and kitchen staff
+     * do not touch them.
+     */
+    public function canManageSales(): bool
+    {
+        return $this === self::BranchManager;
+    }
+
+    public function canViewSales(): bool
+    {
+        return in_array($this, [self::Owner, self::BranchManager], true);
+    }
+
+    /** Reports: owner, branch managers and store keepers (no kitchen). */
+    public function canViewReports(): bool
+    {
+        return in_array($this, [self::Owner, self::BranchManager, self::StoreKeeper], true);
+    }
+
     /** @return list<string> */
     public static function publicRegistrationValues(): array
     {

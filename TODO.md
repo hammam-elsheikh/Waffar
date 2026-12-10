@@ -58,6 +58,20 @@ Mock accounts (dev only, password `Waffer@123`): `owner@`, `manager@`, `keeper@`
 - Tests: feature tests per endpoint (`tests/Feature/Waste/`) + unit tests for the pure rules (`tests/Unit/WasteApprovalTest.php`, `tests/Unit/VarianceCalculationTest.php`); the 93 Phase 1+2 tests still pass — 126 passed, 480 assertions.
 - NOT pushed to GitHub — local only, awaiting the user's go-ahead.
 
+## B5d. Backend — Phase 4: Sales, recipes, reports, notifications (2026-12-10 — done, verified live, NOT pushed)
+
+- Migrations: `menu_items` (string ids `d-...`, price `decimal(10,2)`), `recipes` + `recipe_items` (versioned — a new version deactivates the old one, old versions stay readable), `sales_records` (unique `branch + menu item + sold_on + qty`), `notifications` (type enum, audience JSON, `read_at`).
+- `RecipeService`: dish cost from the active recipe × FEFO batch costs in that branch (default-cost fallback per line when a branch holds no stock, marked `source: "default"`); `createVersion` supersedes the old version. Chicken burger costs 41.35 EGP in Tanta (0.2 kg chicken @180 + 1 bun @4 + 0.05 tomato @18 + 0.03 onion @15).
+- `SalesService`: manual sale with server-side price/cost snapshot (duplicate → 422); CSV import (native PHP parse, header `menu_item_id,qty,sold_on`) with preview split into valid/invalid/duplicates and a commit that stores the valid rows and reports imported/skipped-duplicates/invalid — re-importing the same file imports 0 (idempotent).
+- `ReportService`: 7 reports (inventory, waste, expiry, variance, dish-cost, suppliers, branches) in JSON + CSV (UTF-8 BOM) + PDF (barryvdh/laravel-dompdf ^3.1, installed cleanly — `composer.json`/`composer.lock` changed, include them in the push). Variance compares opening + receipts − theoretical consumption (sales × recipes) − waste against actual stock, flags > 3% tolerance. `NotificationService`: role-aware, branch-scoped list + mark one/all read.
+- **Boundary: sales do NOT deduct stock.** A sale records a price/cost snapshot only; the variance report compares theoretical consumption against actual stock. Consumption-based deduction is a Phase 5 decision.
+- Gates: `menu.manage` (owner/manager), `menu.view` (owner/manager/kitchen — kitchen sees names only, no prices), `sales.manage` (manager only), `sales.view` (owner/manager), `reports.view` (owner/manager/keeper — kitchen gets 403 on every report). BranchScope on every query (403 cross-branch incl. `branch_id=all` from a branch-scoped user); kitchen gets no money fields anywhere (stripped in Resources, server-side).
+- Endpoints: CRUD `/menu-items` (+ `/dish-cost`, `/recipes` list/create), `GET/POST /sales` (+ show, `/sales/import/preview`, `/sales/import`), `GET /reports/{inventory|waste|expiry|variance|dish-cost|suppliers|branches}?format=json|csv|pdf`, `GET /notifications`, `POST /notifications/read`.
+- Seeders mirror the frontend mock: 6 menu items (chicken burger 120, beef burger 150, shawarma 110, alfredo 95, caesar 70, fries 45 EGP) + v1 recipes (chicken burger uses 0.2 kg chicken), 60 sales records (5 days × 6 dishes × 2 branches), 6 notifications matching `MOCK_NOTIFICATIONS`.
+- Spec §13 demo verified end to end (feature test `tests/Feature/Reports/Spec13DemoTest.php` + live curl flow): seeded Tanta chicken 30 kg → receive a 100 kg PO → 130 kg → sell 500 chicken burgers (revenue 60,000, cost 20,675) → spoil 7 kg (1,260 EGP, pending until manager approval) → count chicken at 18 kg and approve → variance report: theoretical 23 kg, actual 18 kg, **variance −5 kg** (flagged).
+- Tests: 55 new tests (181 total, 722 assertions) — new unit tests `tests/Unit/DishCostTest.php`, `tests/Unit/CsvImportTest.php`; new feature tests `tests/Feature/Menu/`, `tests/Feature/Sales/`, `tests/Feature/Reports/`, `tests/Feature/Notifications/`; the 126 Phase 1–3 tests still pass.
+- NOT pushed to GitHub — local only, awaiting the user's go-ahead.
+
 ## B4. Phase 3 — first slice: Inventory page (2026-12-09 — code done, browser test pass pending)
 
 - Inventory page (`/inventory`, replaces `ComingSoon` for that route; all roles can view it — INVENTORY is VIEW+ for every role in the permission matrix):
@@ -211,8 +225,8 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 - [x] Receive from order, partial receiving, direct receiving — Receiving pages (2026-12-10, see §G). "Receive as-is" is the prefilled remaining-quantity form.
 
 ### Sales & Recipes
-- [ ] Menu items, recipes (versioned), dish cost
-- [ ] Sales entry (manual + CSV with preview and duplicate handling)
+- [x] Menu items, recipes (versioned), dish cost — Menu + MenuItemForm pages (2026-12-10, see §G)
+- [x] Sales entry (manual + CSV with preview and duplicate handling) — Sales + SaleForm + SalesImport pages (2026-12-10, see §G)
 
 ### Waste Management
 - [ ] Quick waste form (max 3 taps), waste records with filters
@@ -222,7 +236,7 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 - [ ] Daily cycle count, optional blind count, manager approval
 
 ### Reports & Analytics
-- [ ] Inventory, waste, expiry, variance, dish cost, suppliers, branch comparison; PDF/CSV export
+- [x] Inventory, waste, expiry, variance, dish cost, suppliers, branch comparison; PDF/CSV export — Reports page (2026-12-10, see §G)
 
 ### AI Insights
 - [ ] Insights list with reasons, numbers and confidence; recommendation → action buttons
@@ -303,6 +317,7 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 
 ## G. Progress Log
 
+- **2026-12-10 — Phase 4 frontend: Menu, Sales + Reports pages.** `menuService.js` (menu CRUD, dish cost, recipes — versioned, new version supersedes the old), `salesService.js` (sales list/get/create, CSV import preview/commit with the same valid/invalid/duplicate split as the server), `reportService.js` (the 7 reports as `{title, columns, rows, totals}` + CSV/PDF download) — real API when `VITE_API_URL` is set, localStorage-backed mock fallback otherwise; `Menu.jsx` (`/menu`: search + category filter, price/cost/margin, expandable recipe versions, kitchen sees names only), `MenuItemForm.jsx` (`/menu/new`, `/menu/:id/edit`: item fields + recipe rows, changed recipe saves as a new version), `Sales.jsx` (`/sales`: date range + dish filters, revenue/dishes/cost/margin cards), `SaleForm.jsx` (`/sales/new`, manager only: dish/qty/date/branch, live expected revenue/cost, server snapshot shown after save), `SalesImport.jsx` (`/sales/import`, manager only: file picker + CSV template, preview counts/tables, commit summary), `Reports.jsx` (`/reports`: 7 report chips, date range/days filters, generic table, flagged variance rows highlighted, CSV + PDF export). `utils/reports.js` (report catalogue, CSV builder, yes/no cell tones); mock `MOCK_RECIPES` (v1 recipes, chicken burger 0.2 kg chicken) + `MOCK_SALES` (60 records, revenue 108,805 EGP, generated like the backend seeder). Routes wired in `AppRoutes.jsx` with the permission matrix (menu: owner/manager/kitchen names-only — keeper has NONE in the matrix and the API 403s them, so no keeper route; sales: owner/manager, create/import manager only; reports: owner/manager/keeper; kitchen gets no reports). Nav entries for sales + reports, sales quick action. `npm run build` passes; preview smoke test 200 on `/`, `/menu`, `/menu/new`, `/sales`, `/sales/new`, `/reports`, `/inventory`. Live API check (manager/keeper/kitchen): menu 6 items with prices, chicken burger dish cost 41.35 EGP; Tanta sales 30 records / 68,190 EGP; CSV preview 1 valid / 1 duplicate / 1 invalid then commit imported 1; inventory report JSON 12 rows + CSV download (UTF-8 BOM) + dish-cost PDF download; keeper reads reports; kitchen menu has zero price fields and gets 403 on reports. Mock harness 40 checks pass (incl. kitchen zero money fields, duplicate refusal, idempotent re-import, recipe supersede, variance flagged tone). Local only — not committed or pushed. DB re-seeded after verification (clean: 6 menu items, 60 sales, 4 POs, 0 receipts).
 - **2026-12-10 — Phase 3 last slice: Purchasing + Receiving pages.** `purchaseOrderService.js` + `receiptService.js` + `catalogService.js` (suppliers/ingredients lookups) — real API when `VITE_API_URL` is set, localStorage-backed mock fallback otherwise; `Purchases.jsx` (status filter chips, search by number/supplier, expandable item detail with received progress, Send action for drafts, deep link `?po=` from receipts), `PurchaseOrderForm.jsx` (supplier, expected date, item rows with qty + unit cost prefilled from the material's default cost, live total, save-as-draft + send), `Receiving.jsx` (receipts list, expandable items with batch + expiry), `ReceiveForm.jsx` (receive from an open PO with remaining quantities prefilled, or direct receipt with supplier + items + expiry date per item). `PO_STATUS_META` in `utils/dashboard.js`; mock POs extended with unit costs + received quantities matching the backend seed, plus a seeded `MOCK_RECEIPTS` (PO-1040 partial receipt, 510 ج). Routes wired in `AppRoutes.jsx` with the permission matrix (purchases: owner/manager/keeper/admin; create/send: manager; receiving: owner/manager/keeper; receive: manager/keeper; kitchen sees neither — no prices anywhere for kitchen, server strips + mapper strips). `npm run build` passes; preview smoke test 200 on `/`, `/login`, `/purchases`, `/purchases/new`, `/receiving`, `/receiving/new`, `/inventory`, `/waste`. Live API check (keeper/owner/manager/kitchen): Tanta 3 POs / 12,095 ج (PO-1041 10,200, PO-1040 1,095, PO-1038 800), all branches 4 POs / 14,615 ج, status filter works; mock harness 18 checks pass (incl. create → send → receive → PO received); live mutation as manager: created PO-1042 (flour 5 kg × 22 = 110 ج) → sent → received in full → PO `received`, receipt #1, flour stock 28 → 33 kg. Kitchen payload carries zero money fields (server + mapper). Local only — not committed or pushed. The live test's PO-1042 + receipt were removed afterwards (DB re-seeded; clean state: 4 POs, 0 receipts, flour 28 kg).
 - **2026-12-09 — Phase 3 first slice: Inventory page.** `getInventory()` service
   (branch-filtered materials, FEFO batches, kitchen cost-stripping per spec
@@ -332,6 +347,11 @@ Status legend: `[x]` done · `[ ]` pending. Spec references are to `Waffer_Final
 - [x] Purchases + receiving pages (`/purchases`, `/purchases/new`, `/receiving`, `/receiving/new`: PO list with status filter + search, expandable detail, create form, send action; receipts list, receive-from-order with prefilled remaining quantities or direct receipt with expiry date per item; wired to the real API with mock fallback) — 2026-12-10, code done, verified live, browser test pass pending
 - [x] Waste + stock count pages (`/waste`, `/waste/new`, `/stock-counts`, `/stock-count/new`) — 2026-12-10, done and pushed (commit `c819a028`), browser test pass pending
 **Phase 4 — Sales, recipes, reports, AI insights:** [ ] pending
+- [x] Menu page (`/menu`: dishes, search + category filter, price + dish cost + margin, expandable versioned recipes; kitchen sees names only) — 2026-12-10, code done, verified live, browser test pass pending
+- [x] Menu item form (`/menu/new`, `/menu/:id/edit`: name/category/price + recipe rows; saving a changed recipe creates a new version) — 2026-12-10, code done, verified live, browser test pass pending
+- [x] Sales pages (`/sales`: list with date range + dish filters, revenue/cost/margin stat cards; `/sales/new`: manual entry with server snapshot + expected revenue/cost preview; `/sales/import`: CSV file → preview valid/invalid/duplicates → commit) — 2026-12-10, code done, verified live, browser test pass pending
+- [x] Reports page (`/reports`: all 7 reports, generic table from the report's own columns, flagged variance rows highlighted, CSV + PDF download) — 2026-12-10, code done, verified live, browser test pass pending
+- [ ] AI insights page (Phase 5)
 **Phase 5 — Admin, polish, API integration:** [ ] pending
 
 ## How to run

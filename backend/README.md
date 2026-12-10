@@ -141,6 +141,84 @@ staff). Stock is always computed from batches — no stored quantity exists
 that could drift; consumption deducts FEFO (earliest expiry first) and
 writes one movement row per batch touched.
 
+### Menu, sales, reports, notifications (Phase 4)
+
+Menu items are the 6 dishes from the frontend mock (chicken burger 120,
+beef burger 150, shawarma 110, alfredo 95, caesar 70, fries 45 EGP).
+Recipes are **versioned**: creating a new version deactivates the old one;
+old versions stay readable with their own items. The dish cost comes from
+the active recipe's ingredients at their FEFO batch costs in that branch
+(`StockService::fefoUnitCost`); when a branch holds no stock of an
+ingredient, the ingredient's default cost is used and the line is marked
+`source: "default"`. Chicken burger costs 41.35 EGP in Tanta (0.2 kg
+chicken @180 + 1 bun @4 + 0.05 tomato @18 + 0.03 onion @15).
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| GET | `/api/menu-items` | Owner/manager/kitchen (kitchen: names only, no `price`) |
+| POST | `/api/menu-items` | Owner/manager; id auto-generated (`d-` + slug) |
+| GET | `/api/menu-items/{id}` | |
+| PUT | `/api/menu-items/{id}` | Owner/manager |
+| DELETE | `/api/menu-items/{id}` | Refused (422) while the dish has sales |
+| GET | `/api/menu-items/{id}/dish-cost?branch_id=` | Owner/manager; price + cost + margin + lines |
+| GET | `/api/menu-items/{id}/recipes` | All versions, newest first |
+| POST | `/api/menu-items/{id}/recipes` | New version supersedes the old one |
+
+**Sales do NOT deduct stock.** A sale records the menu item, qty, branch
+and date with a server-side price/cost snapshot (cost from the active
+recipe at sale time); the variance report then compares theoretical
+consumption (sales × recipes) against actual stock movements. This is a
+deliberate Phase 4 boundary — consumption-based deduction is a Phase 5
+decision.
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| GET | `/api/sales?branch_id=&menu_item_id=&from=&to=` | Owner/manager; `records_count` + `total_revenue` + `total_cost` |
+| POST | `/api/sales` | Manager only; duplicate (same branch + dish + date + qty) → 422 |
+| GET | `/api/sales/{id}` | Owner/manager |
+| POST | `/api/sales/import/preview` | Manager only; CSV `menu_item_id,qty,sold_on` → valid / invalid / duplicates |
+| POST | `/api/sales/import` | Manager only; stores the valid rows, skips duplicates + invalid, reports the counts |
+
+CSV import parses with native PHP (no new dependency). A duplicate is the
+same branch + menu item + date + qty as an existing record — or repeated
+inside the file. Import is idempotent: re-importing the same file imports
+0 rows and reports them all as duplicates.
+
+Reports are branch-scoped (owner/admin may pass `all`; anyone else asking
+for another branch — or `all` — gets 403) and readable by
+owner/manager/keeper — **kitchen staff get 403 on every report**. Each
+report takes `?format=json` (default), `csv` (download, UTF-8 BOM) or
+`pdf` (rendered with barryvdh/laravel-dompdf). `?from=&to=` (default 30
+days) and `?days=` (expiry window, 1–90) apply where relevant.
+
+| Report | Endpoint | What it shows |
+|---|---|---|
+| Inventory | `GET /api/reports/inventory` | Same summary as `GET /inventory` (materials, batches, value, below-par, expiring) |
+| Waste | `GET /api/reports/waste` | Approved waste in the period + totals + breakdown by reason |
+| Expiry | `GET /api/reports/expiry?days=14` | Batches expiring within the window, soonest first |
+| Variance | `GET /api/reports/variance` | Per material: opening + receipts − theoretical consumption − waste = theoretical stock vs actual stock, variance, % and whether it exceeds 3% |
+| Dish cost | `GET /api/reports/dish-cost` | Every dish: price, cost, margin, recipe version |
+| Suppliers | `GET /api/reports/suppliers` | Per supplier: orders, received qty, spend, last order |
+| Branches | `GET /api/reports/branches` | Per branch: inventory value, sales revenue/cost/margin, waste value, below-par count |
+
+Notifications mirror the frontend mock bell (6 seeded: expiry, waste
+review, count, low stock, receipt, expiry). They are branch-scoped and
+role-aware — review/count notices go to owner + branch managers only,
+the rest to owner + managers + keepers; kitchen staff see none.
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| GET | `/api/notifications?branch_id=` | `notifications` + `unread_count` (newest first) |
+| POST | `/api/notifications/read` | `{"id": ...}` marks one read, `{"all": true}` marks all visible read |
+
+Seeded demo data (dates relative to "now"): 6 menu items + v1 recipes,
+5 days × 6 dishes × 2 branches = 60 sales records, 6 notifications.
+Spec §13 demo scenario (verified by `tests/Feature/Reports/Spec13DemoTest.php`
+and live): seeded Tanta chicken 30 kg → receive a 100 kg PO → 130 kg →
+sell 500 chicken burgers (100 kg theoretical) → spoil 7 kg (1,260 EGP,
+pending until manager approval) → count chicken at 18 kg and approve →
+variance report: theoretical 23 kg, actual 18 kg, **variance −5 kg**.
+
 Auth is a Sanctum cookie session: the frontend first calls
 `GET /sanctum/csrf-cookie`, then sends the `X-XSRF-TOKEN` header with
 mutations. Sessions last 8 hours, or 7 days with "remember me".
@@ -155,9 +233,11 @@ php artisan test            # feature + unit tests, sqlite :memory:
 ```
 
 Every endpoint has feature tests (see `tests/Feature/Auth/`,
-`tests/Feature/Inventory/` and `tests/Feature/Waste/`); every pure rule
+`tests/Feature/Inventory/`, `tests/Feature/Waste/`, `tests/Feature/Menu/`,
+`tests/Feature/Sales/` and `tests/Feature/Reports/`); every pure rule
 has a unit test (`tests/Unit/StockServiceTest.php`,
-`tests/Unit/WasteApprovalTest.php`, `tests/Unit/VarianceCalculationTest.php`).
+`tests/Unit/WasteApprovalTest.php`, `tests/Unit/VarianceCalculationTest.php`,
+`tests/Unit/DishCostTest.php`, `tests/Unit/CsvImportTest.php`).
 A change without its test is unfinished.
 
 ## Structure (clean code)
@@ -168,16 +248,24 @@ A change without its test is unfinished.
   `InventoryService` (catalog, purchase orders, receipts),
   `WasteService` (log/approve/reject, 500 EGP auto-approve rule),
   `CountService` (counts, submit/approve, variance snapshots),
+  `RecipeService` (dish cost from FEFO, recipe versioning),
+  `SalesService` (sale snapshots, CSV parse/preview/commit),
+  `ReportService` (all seven reports + CSV export),
+  `NotificationService` (role-aware list, mark read),
   `BranchScope`).
 - **Form Requests** (`app/Http/Requests/Auth/`, `.../Inventory/`,
-  `.../Waste/`, `.../Counts/`) —
+  `.../Waste/`, `.../Counts/`, `.../Menu/`, `.../Sales/`,
+  `.../Reports/`, `.../Notifications/`) —
   validation, Arabic messages; writes authorize via the
   `inventory.manage` gate (everyone except kitchen staff) and review
-  actions via `waste.review` / `count.approve` (owner + branch manager).
+  actions via `waste.review` / `count.approve` (owner + branch manager);
+  menu writes via `menu.manage` (owner + manager), sales entry via
+  `sales.manage` (manager only), reports via `reports.view`
+  (owner + manager + keeper).
 - **API Resources** (`app/Http/Resources/`) — response shapes; money fields
   are stripped for kitchen staff here, server-side.
 - **Enums** `App\Enums\UserRole` (role capabilities), `PurchaseOrderStatus`,
-  `MovementType`, `WasteStatus`, `CountStatus` — single sources of truth.
+  `MovementType`, `WasteStatus`, `CountStatus`, `NotificationType` — single sources of truth.
 - **Models** — data + relations only. No queries in controllers.
 - Standing rules: SOLID, small single-responsibility units, meaningful
   names, no magic numbers, no duplication, PSR-12, no dead code
@@ -201,7 +289,18 @@ A change without its test is unfinished.
   kitchen gets no prices/costs server-side; seeders mirror the frontend
   mock (19 waste records, 14,090 EGP, w-07 pending; 3 counts SC-86/87/88).
   126 tests pass (480 assertions), verified live against MySQL.
-- [ ] Phase 4 — Sales, recipes, reports
+- [x] **Phase 4 — Sales, recipes, reports, notifications**: menu items +
+  versioned recipes (new version supersedes, old stays readable), dish
+  cost from active recipe × FEFO batch costs (chicken burger 41.35 EGP in
+  Tanta); manual sales with price/cost snapshots + CSV import
+  (preview/commit, duplicates skipped, idempotent); seven reports
+  (inventory, waste, expiry, variance, dish-cost, suppliers, branches) in
+  JSON + CSV + PDF; role-aware notifications mirroring the frontend mock
+  bell (6 seeded). **Sales do NOT deduct stock** — the variance report
+  compares theoretical consumption (sales × recipes) against actual stock.
+  Spec §13 demo verified end to end: 100 kg chicken PO, 500 burgers,
+  7 kg spoiled, **−5 kg variance**. 181 tests pass (722 assertions),
+  verified live against MySQL.
 - [ ] Phase 5 — AI, admin, launch
 
 Full plan: `workspace/goals/waffar-inventory-and-waste-platform/files/waffar-backend-plan.md`.

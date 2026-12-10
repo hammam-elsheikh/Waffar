@@ -45,4 +45,22 @@ class BranchScope
 
         abort(403, 'معندكش صلاحية تشوف بيانات الفرع ده.');
     }
+
+    /**
+     * Branches a report covers: every branch when $branchId is null
+     * (owner/admin only — resolveForRead enforces that), otherwise just
+     * the one branch.
+     *
+     * @return \Illuminate\Support\Collection<int, \App\Models\Branch>
+     */
+    public function branchesInScope(?string $branchId): \Illuminate\Support\Collection
+    {
+        $query = \App\Models\Branch::query()->orderBy('name');
+
+        if ($branchId !== null) {
+            $query->where('id', $branchId);
+        }
+
+        return $query->get();
+    }
 }

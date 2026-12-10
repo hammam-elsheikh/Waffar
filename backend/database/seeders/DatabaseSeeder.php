@@ -21,6 +21,10 @@ class DatabaseSeeder extends Seeder
             WasteReasonSeeder::class,
             WasteRecordSeeder::class,
             StockCountSeeder::class,
+            MenuItemSeeder::class,
+            RecipeSeeder::class,
+            SalesRecordSeeder::class,
+            NotificationSeeder::class,
         ]);
     }
 }

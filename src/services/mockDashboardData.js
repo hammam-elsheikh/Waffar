@@ -60,6 +60,71 @@ export const MOCK_MENU_ITEMS = [
   { id: 'd-fries', name: 'بطاطس مقلية', category: 'إضافات', price: 45 },
 ];
 
+/**
+ * Version 1 recipes for the 6 menu items — the same recipes the backend
+ * seed stores. The chicken burger uses exactly 0.2 kg chicken (the spec
+ * §13 demo scenario depends on it: 500 burgers = 100 kg chicken).
+ */
+export const MOCK_RECIPES = [
+  {
+    id: 'r-chicken-burger-v1', menuItemId: 'd-chicken-burger', version: 1, isActive: true,
+    createdBy: 'مالك المطعم', createdAt: daysAgo(10),
+    items: [
+      { materialId: 'm-chicken', qty: 0.2 },
+      { materialId: 'm-bun', qty: 1 },
+      { materialId: 'm-tomato', qty: 0.05 },
+      { materialId: 'm-onion', qty: 0.03 },
+    ],
+  },
+  {
+    id: 'r-beef-burger-v1', menuItemId: 'd-beef-burger', version: 1, isActive: true,
+    createdBy: 'مالك المطعم', createdAt: daysAgo(10),
+    items: [
+      { materialId: 'm-beef', qty: 0.2 },
+      { materialId: 'm-bun', qty: 1 },
+      { materialId: 'm-mozzarella', qty: 0.05 },
+      { materialId: 'm-tomato', qty: 0.05 },
+    ],
+  },
+  {
+    id: 'r-shawarma-v1', menuItemId: 'd-shawarma', version: 1, isActive: true,
+    createdBy: 'مالك المطعم', createdAt: daysAgo(10),
+    items: [
+      { materialId: 'm-chicken', qty: 0.25 },
+      { materialId: 'm-onion', qty: 0.05 },
+      { materialId: 'm-tomato', qty: 0.05 },
+    ],
+  },
+  {
+    id: 'r-alfredo-v1', menuItemId: 'd-alfredo', version: 1, isActive: true,
+    createdBy: 'مالك المطعم', createdAt: daysAgo(10),
+    items: [
+      { materialId: 'm-milk', qty: 0.2 },
+      { materialId: 'm-mozzarella', qty: 0.1 },
+      { materialId: 'm-chicken', qty: 0.1 },
+      { materialId: 'm-flour', qty: 0.05 },
+    ],
+  },
+  {
+    id: 'r-caesar-v1', menuItemId: 'd-caesar', version: 1, isActive: true,
+    createdBy: 'مالك المطعم', createdAt: daysAgo(10),
+    items: [
+      { materialId: 'm-chicken', qty: 0.15 },
+      { materialId: 'm-mozzarella', qty: 0.05 },
+      { materialId: 'm-egg', qty: 1 },
+      { materialId: 'm-tomato', qty: 0.05 },
+    ],
+  },
+  {
+    id: 'r-fries-v1', menuItemId: 'd-fries', version: 1, isActive: true,
+    createdBy: 'مالك المطعم', createdAt: daysAgo(10),
+    items: [
+      { materialId: 'm-potato', qty: 0.3 },
+      { materialId: 'm-oil', qty: 0.05 },
+    ],
+  },
+];
+
 // Batches: qtyRemaining is what is actually on the shelf (FEFO order = expiry).
 export const MOCK_BATCHES = [
   // --- Tanta ---
@@ -144,6 +209,66 @@ export const MOCK_WASTE_RECORDS = [
   { id: 'w-18', branchId: 'br-mahalla', materialId: 'm-tomato', qty: 25, unitCost: 18, reason: 'damaged', date: daysAgo(6), recordedBy: 'أمين مخزن المحلة', status: 'approved' },
   { id: 'w-19', branchId: 'br-mahalla', materialId: 'm-milk', qty: 12, unitCost: 30, reason: 'expired', date: daysAgo(9), recordedBy: 'أمين مخزن المحلة', status: 'approved' },
 ];
+
+/** Base daily quantities per branch — the same numbers the backend seed uses. */
+const DAILY_SALES_QTY = {
+  'br-tanta': {
+    'd-chicken-burger': 38, 'd-beef-burger': 18, 'd-shawarma': 24,
+    'd-alfredo': 12, 'd-caesar': 9, 'd-fries': 28,
+  },
+  'br-mahalla': {
+    'd-chicken-burger': 22, 'd-beef-burger': 10, 'd-shawarma': 14,
+    'd-alfredo': 7, 'd-caesar': 5, 'd-fries': 16,
+  },
+};
+
+/** Dish cost from the active mock recipe × the materials' unit costs. */
+function mockDishCost(menuItemId) {
+  const recipe = MOCK_RECIPES.find((r) => r.menuItemId === menuItemId && r.isActive);
+  if (!recipe) return null;
+  const cost = recipe.items.reduce((sum, it) => {
+    const material = MOCK_MATERIALS.find((m) => m.id === it.materialId);
+    return sum + it.qty * (material?.unitCost ?? 0);
+  }, 0);
+  return Math.round(cost * 100) / 100;
+}
+
+/**
+ * 5 days × 6 dishes × 2 branches = 60 sales, generated exactly like the
+ * backend seeder (base qty + day % 3, price and cost snapshotted per sale).
+ * Total revenue is 108,805 EGP, same as the backend seed.
+ */
+function buildMockSales() {
+  const sales = [];
+  for (let day = 5; day >= 1; day--) {
+    const soldDate = new Date();
+    soldDate.setDate(soldDate.getDate() - day);
+    const soldOn = soldDate.toISOString().slice(0, 10);
+    for (const [branchId, daily] of Object.entries(DAILY_SALES_QTY)) {
+      for (const [menuItemId, baseQty] of Object.entries(daily)) {
+        const qty = baseQty + (day % 3);
+        const menuItem = MOCK_MENU_ITEMS.find((m) => m.id === menuItemId);
+        const unitCost = mockDishCost(menuItemId);
+        sales.push({
+          id: `s-${branchId}-${menuItemId}-${day}`,
+          branchId,
+          menuItemId,
+          recipeVersion: 1,
+          qty,
+          unitPrice: menuItem.price,
+          unitCost,
+          totalPrice: qty * menuItem.price,
+          totalCost: Math.round(qty * unitCost * 100) / 100,
+          soldOn,
+          recordedBy: 'مدير الفرع',
+        });
+      }
+    }
+  }
+  return sales;
+}
+
+export const MOCK_SALES = buildMockSales();
 
 export const MOCK_NOTIFICATIONS = [
   { id: 'n-1', type: 'expiry', title: 'دفعة دجاج صدور هتنتهي خلال يومين', body: 'فرع طنطا — 12 كجم بسعر 180 ج/كجم.', link: '/dashboard/manager', branchId: 'br-tanta', createdAt: daysAgo(0, 2) },

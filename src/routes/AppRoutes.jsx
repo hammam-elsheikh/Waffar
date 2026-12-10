@@ -24,6 +24,12 @@ import { WastePage } from '../pages/app/Waste.jsx';
 import { WasteForm } from '../pages/app/WasteForm.jsx';
 import { StockCountsPage } from '../pages/app/StockCounts.jsx';
 import { StockCountForm } from '../pages/app/StockCountForm.jsx';
+import { MenuPage } from '../pages/app/Menu.jsx';
+import { MenuItemForm } from '../pages/app/MenuItemForm.jsx';
+import { SalesPage } from '../pages/app/Sales.jsx';
+import { SaleForm } from '../pages/app/SaleForm.jsx';
+import { SalesImportPage } from '../pages/app/SalesImport.jsx';
+import { ReportsPage } from '../pages/app/Reports.jsx';
 import { ComingSoon } from '../pages/ComingSoon.jsx';
 import { ROLES } from '../utils/roles.js';
 
@@ -107,7 +113,62 @@ export default function AppRoutes() {
               </ProtectedRoute>
             }
           />
-          <Route path="/menu" element={<ComingSoon title="المنيو" phase={4} description="الأطباق والوصفات وتكلفة كل طبق." />} />
+          <Route
+            path="/menu"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.BRANCH_MANAGER, ROLES.KITCHEN_STAFF]}>
+                <MenuPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/menu/new"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.BRANCH_MANAGER]}>
+                <MenuItemForm />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/menu/:id/edit"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.BRANCH_MANAGER]}>
+                <MenuItemForm />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/sales"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.BRANCH_MANAGER]}>
+                <SalesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/sales/new"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.BRANCH_MANAGER]}>
+                <SaleForm />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/sales/import"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.BRANCH_MANAGER]}>
+                <SalesImportPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.OWNER, ROLES.BRANCH_MANAGER, ROLES.STORE_KEEPER]}>
+                <ReportsPage />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/waste"
             element={

@@ -6,10 +6,14 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\IngredientController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\InvitationController;
+use App\Http\Controllers\Api\MenuItemController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\PurchaseOrderController;
 use App\Http\Controllers\Api\ReceiptController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\SalesController;
 use App\Http\Controllers\Api\StockCountController;
 use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\UnitController;
@@ -76,4 +80,26 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::apiResource('stock-counts', StockCountController::class);
     Route::post('stock-counts/{stockCount}/submit', [StockCountController::class, 'submit']);
     Route::post('stock-counts/{stockCount}/approve', [StockCountController::class, 'approve']);
+
+    Route::apiResource('menu-items', MenuItemController::class);
+    Route::get('menu-items/{menuItem}/dish-cost', [MenuItemController::class, 'dishCost']);
+    Route::get('menu-items/{menuItem}/recipes', [MenuItemController::class, 'recipes']);
+    Route::post('menu-items/{menuItem}/recipes', [MenuItemController::class, 'storeRecipe']);
+
+    Route::apiResource('sales', SalesController::class)->only(['index', 'show', 'store']);
+    Route::post('sales/import/preview', [SalesController::class, 'importPreview']);
+    Route::post('sales/import', [SalesController::class, 'import']);
+
+    Route::prefix('reports')->group(function (): void {
+        Route::get('inventory', [ReportController::class, 'inventory']);
+        Route::get('waste', [ReportController::class, 'waste']);
+        Route::get('expiry', [ReportController::class, 'expiry']);
+        Route::get('variance', [ReportController::class, 'variance']);
+        Route::get('dish-cost', [ReportController::class, 'dishCost']);
+        Route::get('suppliers', [ReportController::class, 'suppliers']);
+        Route::get('branches', [ReportController::class, 'branches']);
+    });
+
+    Route::get('notifications', [NotificationController::class, 'index']);
+    Route::post('notifications/read', [NotificationController::class, 'read']);
 });
