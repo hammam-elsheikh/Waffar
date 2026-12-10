@@ -44,7 +44,7 @@ Mock accounts (dev only, password `Waffer@123`): `owner@`, `manager@`, `keeper@`
 - Endpoints: CRUD ingredients/units/suppliers/purchase orders (+ `/send`), `POST /receipts` (+ list/show), `GET /inventory`, `/inventory/batches`, `/inventory/expiring`, `/inventory/movements`, `GET /categories`, `/unit-conversions`.
 - Seeders mirror the frontend mock (12 materials, 21 batches, 4 suppliers, 4 POs — Tanta 18,610 EGP, all branches 29,692 EGP). Menu items NOT seeded (Phase 4).
 - Tests: feature tests per endpoint (`tests/Feature/Inventory/`) + unit tests (`tests/Unit/StockServiceTest.php`); the 33 Phase 1 tests still pass.
-- NOT pushed to GitHub — local only, awaiting the user's go-ahead. The frontend Inventory page is now wired to the real API (2026-12-10): `services/inventoryService.js` calls `GET /api/inventory?branch_id=` when `VITE_API_URL` is set and maps the snake_case response to the page's shape; mock remains the fallback. Live check: keeper login 200, Tanta 12 materials / 13 batches / 18,610 EGP, matching the mock.
+- Pushed to GitHub 2026-12-10 (backend Phase 2, this commit). The frontend Inventory page is now wired to the real API (2026-12-10): `services/inventoryService.js` calls `GET /api/inventory?branch_id=` when `VITE_API_URL` is set and maps the snake_case response to the page's shape; mock remains the fallback. Live check: keeper login 200, Tanta 12 materials / 13 batches / 18,610 EGP, matching the mock. The Inventory page + wiring were pushed 2026-12-10 (commit `f56ddd67`).
 
 ## B4. Phase 3 — first slice: Inventory page (2026-12-09 — code done, browser test pass pending)
 

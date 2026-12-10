@@ -12,6 +12,12 @@ class DatabaseSeeder extends Seeder
             BranchSeeder::class,
             UserSeeder::class,
             InvitationSeeder::class,
+            CategorySeeder::class,
+            UnitSeeder::class,
+            SupplierSeeder::class,
+            IngredientSeeder::class,
+            PurchaseOrderSeeder::class,
+            InventorySeeder::class,
         ]);
     }
 }

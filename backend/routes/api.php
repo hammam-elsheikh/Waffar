@@ -2,9 +2,17 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BranchController;
+use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\IngredientController;
+use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\InvitationController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\PurchaseOrderController;
+use App\Http\Controllers\Api\ReceiptController;
+use App\Http\Controllers\Api\SupplierController;
+use App\Http\Controllers\Api\UnitController;
+use App\Http\Controllers\Api\UnitConversionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -36,3 +44,22 @@ Route::prefix('auth')->group(function (): void {
 });
 
 Route::get('branches', [BranchController::class, 'index']);
+
+Route::middleware('auth:sanctum')->group(function (): void {
+    Route::get('inventory', [InventoryController::class, 'index']);
+    Route::get('inventory/batches', [InventoryController::class, 'batches']);
+    Route::get('inventory/expiring', [InventoryController::class, 'expiring']);
+    Route::get('inventory/movements', [InventoryController::class, 'movements']);
+
+    Route::get('categories', [CategoryController::class, 'index']);
+    Route::get('unit-conversions', [UnitConversionController::class, 'index']);
+
+    Route::apiResource('ingredients', IngredientController::class);
+    Route::apiResource('units', UnitController::class);
+    Route::apiResource('suppliers', SupplierController::class);
+
+    Route::apiResource('purchase-orders', PurchaseOrderController::class);
+    Route::post('purchase-orders/{purchaseOrder}/send', [PurchaseOrderController::class, 'send']);
+
+    Route::apiResource('receipts', ReceiptController::class)->only(['index', 'show', 'store']);
+});

@@ -51,6 +51,15 @@ enum UserRole: string
         return $this !== self::KitchenStaff;
     }
 
+    /**
+     * Who may change inventory data (catalog, purchase orders, receipts).
+     * Kitchen staff only read stock — they never create or edit records.
+     */
+    public function canManageInventory(): bool
+    {
+        return $this !== self::KitchenStaff;
+    }
+
     /** @return list<string> */
     public static function publicRegistrationValues(): array
     {
