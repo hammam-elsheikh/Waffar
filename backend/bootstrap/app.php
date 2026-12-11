@@ -23,6 +23,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [
             EnsureFrontendRequestsAreStateful::class,
         ]);
+
+        // API-only backend: there is no HTML login page to redirect guests
+        // to. Without this, Laravel builds the guest redirect with
+        // route('login') for non-JSON requests — no such route exists, so
+        // unauthenticated browser-like requests 500 instead of reaching
+        // the Arabic 401 handler below.
+        $middleware->redirectGuestsTo(fn (Request $request) => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
