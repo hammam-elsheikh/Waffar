@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../hooks/useAuth.js';
 import { canAccessAllBranches } from '../utils/permissions.js';
-import { MOCK_BRANCHES } from '../services/mockData.js';
+import { useBranches } from '../hooks/useBranches.js';
 import { BRANCH_ALL } from '../services/mockDashboardData.js';
 
 export const BranchContext = createContext(null);
@@ -15,11 +15,14 @@ const STORAGE_KEY = 'waffer.selectedBranch';
  */
 export function BranchProvider({ children }) {
   const { user } = useAuth();
+  // Real branches from the API (mock list when no backend is configured),
+  // so a branch created or renamed in Admin shows up here without a deploy.
+  const { branches } = useBranches();
   const [selectedBranchId, setSelectedBranchId] = useState(() => {
     if (!user || !canAccessAllBranches(user.role)) return user?.branchId ?? null;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === BRANCH_ALL || MOCK_BRANCHES.some((b) => b.id === saved)) return saved;
+      if (saved) return saved; // validated against the loaded list below
     } catch {
       /* ignore */
     }
@@ -39,6 +42,12 @@ export function BranchProvider({ children }) {
     [user],
   );
 
+  // A saved branch that no longer exists (deleted in Admin) falls back to all.
+  useEffect(() => {
+    if (!branches.length || !selectedBranchId || selectedBranchId === BRANCH_ALL) return;
+    if (!branches.some((b) => b.id === selectedBranchId)) setSelectedBranchId(BRANCH_ALL);
+  }, [branches, selectedBranchId]);
+
   // The branch the dashboards actually query: 'all' only for owner/admin.
   const activeBranchId = useMemo(() => {
     if (!user) return null;
@@ -52,12 +61,14 @@ export function BranchProvider({ children }) {
       selectedBranchId,
       canSwitch: Boolean(user && canAccessAllBranches(user.role)),
       selectBranch,
+      branches,
       branchName:
         activeBranchId === BRANCH_ALL
           ? 'كل الفروع'
-          : MOCK_BRANCHES.find((b) => b.id === activeBranchId)?.name ?? '',
+          : branches.find((b) => b.id === activeBranchId)?.name ??
+            (user?.branchId === activeBranchId ? user.branchName ?? '' : ''),
     }),
-    [activeBranchId, selectedBranchId, user, selectBranch],
+    [activeBranchId, selectedBranchId, user, selectBranch, branches],
   );
 
   return <BranchContext.Provider value={value}>{children}</BranchContext.Provider>;

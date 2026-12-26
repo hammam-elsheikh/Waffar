@@ -22,6 +22,8 @@ function validateLogin(values) {
   return errors;
 }
 
+// Seeded demo accounts (same password in the backend seeder and the mock
+// data) so portfolio visitors can try every role without registering.
 const DEMO_ACCOUNTS = [
   ['owner@waffer.test', 'المالك'],
   ['manager@waffer.test', 'مدير الفرع'],
@@ -56,17 +58,33 @@ export default function Login() {
   });
   const { values, errors, isSubmitting, handleChange, handleBlur } = form;
 
-  const onSubmit = form.handleSubmit(async ({ email, password, remember }) => {
+  const [demoLoadingEmail, setDemoLoadingEmail] = useState('');
+
+  const performLogin = async (credentials) => {
     setFormError('');
     setNotice('');
+    const user = await login(credentials);
+    const from = location.state?.from?.pathname;
+    navigate(from && from !== '/login' ? from : getHomePath(user.role), { replace: true });
+  };
+
+  const onSubmit = form.handleSubmit(async ({ email, password, remember }) => {
     try {
-      const user = await login({ email, password, remember });
-      const from = location.state?.from?.pathname;
-      navigate(from && from !== '/login' ? from : getHomePath(user.role), { replace: true });
+      await performLogin({ email, password, remember });
     } catch (err) {
       setFormError(err?.message || 'حصلت مشكلة غير متوقعة. حاول تاني.');
     }
   });
+
+  const onDemoLogin = async (email) => {
+    setDemoLoadingEmail(email);
+    try {
+      await performLogin({ email, password: MOCK_PASSWORD, remember: false });
+    } catch (err) {
+      setFormError(err?.message || 'حصلت مشكلة غير متوقعة. حاول تاني.');
+      setDemoLoadingEmail('');
+    }
+  };
 
   return (
     <>
@@ -125,31 +143,22 @@ export default function Login() {
         لسه معندكش حساب؟ <Link to="/register">إنشاء حساب</Link>
       </p>
 
-      {import.meta.env.DEV && (
-        <details className="dev-hint">
-          <summary>حسابات تجريبية (للتطوير فقط)</summary>
-          <ul>
-            {DEMO_ACCOUNTS.map(([email, label]) => (
-              <li key={email}>
-                <button
-                  type="button"
-                  className="link-btn"
-                  onClick={() => {
-                    form.setValue('email', email);
-                    form.setValue('password', MOCK_PASSWORD);
-                  }}
-                >
-                  {label}
-                </button>
-                <code dir="ltr">{email}</code>
-              </li>
-            ))}
-          </ul>
-          <p>
-            كلمة المرور: <code dir="ltr">{MOCK_PASSWORD}</code>
-          </p>
-        </details>
-      )}
+      <section className="demo-login" aria-label="حسابات تجريبية">
+        <p className="demo-login__title">أو جرّب بحساب تجريبي — دخول بضغطة واحدة</p>
+        <div className="demo-login__grid">
+          {DEMO_ACCOUNTS.map(([email, label]) => (
+            <button
+              key={email}
+              type="button"
+              className="demo-login__btn"
+              onClick={() => onDemoLogin(email)}
+              disabled={isSubmitting || Boolean(demoLoadingEmail)}
+            >
+              {demoLoadingEmail === email ? 'جارٍ الدخول…' : label}
+            </button>
+          ))}
+        </div>
+      </section>
     </>
   );
 }

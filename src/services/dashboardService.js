@@ -245,25 +245,32 @@ function mapBatch(b) {
 
 /** Map one API waste row to the shape the dashboards render. */
 function mapWasteRow(r) {
+  // Money lists are flat; the kitchen list nests the name under `material`.
+  // Dish waste arrives already grouped server-side as one event row.
+  const name = r.ingredient_name ?? r.material?.name ?? '';
+  const dishQty = r.dish_qty !== null && r.dish_qty !== undefined ? Number(r.dish_qty) : null;
   return {
     id: r.id,
     branchId: r.branch_id,
     material: {
-      id: r.ingredient_id,
-      name: r.ingredient_name ?? '',
-      baseUnit: r.base_unit ?? '',
+      id: r.ingredient_id ?? r.material?.id ?? '',
+      name,
+      baseUnit: r.base_unit ?? r.material?.base_unit ?? '',
     },
-    materialId: r.ingredient_id,
+    materialId: r.ingredient_id ?? r.material?.id ?? '',
+    displayName: r.group_id && r.menu_item_name ? `${dishQty} × ${r.menu_item_name}` : name,
     reason: r.reason_id,
     reasonLabel: r.reason_label ?? '',
     qty: Number(r.qty ?? 0),
     unitCost: Number(r.unit_cost ?? 0),
+    grossValue: r.gross_value !== null && r.gross_value !== undefined ? Number(r.gross_value) : null,
+    linesCount: Number(r.lines_count ?? 1),
     recordedBy: r.recorded_by ?? '',
     date: r.date ?? null,
     status: r.status,
     menuItemId: r.menu_item_id ?? null,
     menuItemName: r.menu_item_name ?? null,
-    dishQty: r.dish_qty !== null && r.dish_qty !== undefined ? Number(r.dish_qty) : null,
+    dishQty,
     groupId: r.group_id ?? null,
   };
 }
@@ -385,6 +392,7 @@ async function getKitchenDashboardApi(branchId) {
       // Kitchen never receives money fields from the server; make sure
       // the shape carries no cost even if the payload ever did.
       delete row.unitCost;
+      delete row.grossValue;
       return row;
     }),
     expiringSoon: (d.expiring_soon ?? []).map(mapBatch),

@@ -196,6 +196,67 @@ class DashboardTest extends TestCase
         $this->assertNotEmpty($response->json('dashboard.insights'));
     }
 
+    public function test_dish_waste_counts_as_one_event_on_dashboards(): void
+    {
+        // 20 chicken burgers = 827 EGP, pending, stored as 4 recipe lines.
+        $this->actingAs($this->keeper())->postJson('/api/waste', [
+            'branch_id' => 'br-tanta',
+            'type' => 'dish',
+            'menu_item_id' => 'd-chicken-burger',
+            'reason_id' => 'damaged',
+            'qty' => 20,
+        ])->assertCreated();
+
+        $dash = $this->actingAs($this->manager())
+            ->getJson('/api/dashboard?branch_id=br-tanta')
+            ->assertOk()->json('dashboard');
+
+        // Seeded pending (1) + this dish event (1) — not 1 + 4 lines.
+        $this->assertSame(2, $dash['pending_reviews']);
+        $this->assertCount(2, $dash['pending_reviews_list']);
+
+        $dish = collect($dash['pending_reviews_list'])->firstWhere('menu_item_id', 'd-chicken-burger');
+        $this->assertNotNull($dish);
+        $this->assertSame('تشيكن برجر', $dish['ingredient_name']);
+        $this->assertSame('طبق', $dish['base_unit']);
+        $this->assertSame(20.0, (float) $dish['qty']);
+        $this->assertSame(827.0, (float) $dish['gross_value']);
+        $this->assertSame(4, $dish['lines_count']);
+
+        // Recent waste is five EVENTS: the dish appears once, first.
+        $this->assertCount(5, $dash['recent_waste']);
+        $this->assertSame('d-chicken-burger', $dash['recent_waste'][0]['menu_item_id']);
+        $this->assertSame(
+            1,
+            collect($dash['recent_waste'])->where('group_id', $dish['group_id'])->count(),
+        );
+    }
+
+    public function test_kitchen_today_waste_groups_dish_lines_without_money(): void
+    {
+        $this->actingAs($this->kitchen())->postJson('/api/waste', [
+            'branch_id' => 'br-tanta',
+            'type' => 'dish',
+            'menu_item_id' => 'd-chicken-burger',
+            'reason_id' => 'damaged',
+            'qty' => 2,
+        ])->assertCreated();
+
+        $dash = $this->actingAs($this->kitchen())
+            ->getJson('/api/dashboard')->assertOk()->json('dashboard');
+
+        // Seeded w-11 today + one grouped dish event (not 4 lines).
+        $this->assertCount(2, $dash['today_waste']);
+        $dish = collect($dash['today_waste'])->firstWhere('menu_item_id', 'd-chicken-burger');
+        $this->assertNotNull($dish);
+        $this->assertSame('تشيكن برجر', $dish['material']['name']);
+        $this->assertSame('طبق', $dish['material']['base_unit']);
+        $this->assertSame(2.0, (float) $dish['qty']);
+        $this->assertSame(4, $dish['lines_count']);
+        $this->assertArrayNotHasKey('unit_cost', $dish);
+        $this->assertArrayNotHasKey('gross_value', $dish);
+    }
+
     public function test_dashboard_requires_auth(): void
     {
         $this->getJson('/api/dashboard')->assertUnauthorized();

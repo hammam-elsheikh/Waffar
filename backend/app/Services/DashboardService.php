@@ -86,9 +86,15 @@ class DashboardService
             'waste_records' => $waste->count(),
             'waste_by_reason' => $this->wasteByReason($waste),
             'top_wasted' => $this->topWasted($waste),
-            'pending_reviews' => $pending->count(),
-            'pending_reviews_list' => $pending->take(5)->map(fn (WasteRecord $r) => $this->mapWasteRecord($r))->values()->all(),
-            'recent_waste' => $waste->take(5)->map(fn (WasteRecord $r) => $this->mapWasteRecord($r))->values()->all(),
+            // Dish waste is one event stored as several recipe lines, so
+            // counts and lists group by event BEFORE taking five — taking
+            // five lines first would let one dish crowd out the list and
+            // inflate the pending count.
+            'pending_reviews' => $this->groupWasteEvents($pending)->count(),
+            'pending_reviews_list' => $this->groupWasteEvents($pending)->take(5)
+                ->map(fn (Collection $lines) => $this->mapWasteEvent($lines))->values()->all(),
+            'recent_waste' => $this->groupWasteEvents($waste)->take(5)
+                ->map(fn (Collection $lines) => $this->mapWasteEvent($lines))->values()->all(),
             'pending_counts' => count($counts),
             'counts_to_approve' => $counts,
             'pending_receipts' => $this->pendingReceipts($branchId),
@@ -122,22 +128,8 @@ class DashboardService
             ->get();
 
         return [
-            'today_waste' => $today->map(fn (WasteRecord $r) => [
-                'id' => $r->id,
-                'material' => [
-                    'id' => $r->ingredient_id,
-                    'name' => $r->ingredient?->name ?? '',
-                    'base_unit' => $r->ingredient?->baseUnit?->name ?? '',
-                ],
-                'reason_id' => $r->reason_id,
-                'reason_label' => $r->reason?->label ?? $r->reason_id,
-                'qty' => (float) $r->qty,
-                'recorded_by' => $r->recordedBy?->full_name ?? '',
-                'menu_item_id' => $r->menu_item_id,
-                'menu_item_name' => $r->menuItem?->name,
-                'dish_qty' => $r->dish_qty !== null ? (float) $r->dish_qty : null,
-                'group_id' => $r->group_id,
-            ])->values()->all(),
+            'today_waste' => $this->groupWasteEvents($today)
+                ->map(fn (Collection $lines) => $this->mapKitchenWasteEvent($lines))->values()->all(),
             'expiring_soon' => $this->mapBatches($this->stock->expiringBatches($branchId, self::KITCHEN_EXPIRING_DAYS)),
             'menu_items' => MenuItem::query()->orderBy('name')->get()
                 ->map(fn (MenuItem $m) => ['id' => $m->id, 'name' => $m->name, 'category' => $m->category])
@@ -341,6 +333,78 @@ class DashboardService
     }
 
     /** @return array<string, mixed> */
+    /**
+     * Collapse waste lines into events: dish waste shares a group_id
+     * across its recipe lines, material waste is its own event.
+     * Order follows the newest line of each event.
+     *
+     * @return Collection<int, Collection<int, WasteRecord>>
+     */
+    private function groupWasteEvents(Collection $records): Collection
+    {
+        $events = collect();
+        $byGroup = [];
+        foreach ($records as $record) {
+            if ($record->group_id === null) {
+                $events->push(collect([$record]));
+
+                continue;
+            }
+            if (! isset($byGroup[$record->group_id])) {
+                $byGroup[$record->group_id] = collect();
+                $events->push($byGroup[$record->group_id]);
+            }
+            $byGroup[$record->group_id]->push($record);
+        }
+
+        return $events;
+    }
+
+    /** One waste event for money dashboards: a dish group totals its lines. */
+    private function mapWasteEvent(Collection $lines): array
+    {
+        $row = $this->mapWasteRecord($lines->first());
+        if ($lines->first()->group_id === null) {
+            return $row + ['lines_count' => 1];
+        }
+        $dishQty = (float) $lines->first()->dish_qty;
+        $gross = round((float) $lines->sum('gross_value'), 2);
+
+        return array_merge($row, [
+            'ingredient_name' => $lines->first()->menuItem?->name ?? '',
+            'base_unit' => 'طبق',
+            'qty' => $dishQty,
+            'unit_cost' => $dishQty > 0 ? round($gross / $dishQty, 2) : 0.0,
+            'gross_value' => $gross,
+            'lines_count' => $lines->count(),
+        ]);
+    }
+
+    /** One waste event for the kitchen dashboard: names and qty, never money. */
+    private function mapKitchenWasteEvent(Collection $lines): array
+    {
+        $r = $lines->first();
+        $isDish = $r->group_id !== null;
+
+        return [
+            'id' => $r->id,
+            'material' => [
+                'id' => $isDish ? $r->menu_item_id : $r->ingredient_id,
+                'name' => $isDish ? ($r->menuItem?->name ?? '') : ($r->ingredient?->name ?? ''),
+                'base_unit' => $isDish ? 'طبق' : ($r->ingredient?->baseUnit?->name ?? ''),
+            ],
+            'reason_id' => $r->reason_id,
+            'reason_label' => $r->reason?->label ?? $r->reason_id,
+            'qty' => $isDish ? (float) $r->dish_qty : (float) $r->qty,
+            'recorded_by' => $r->recordedBy?->full_name ?? '',
+            'menu_item_id' => $r->menu_item_id,
+            'menu_item_name' => $r->menuItem?->name,
+            'dish_qty' => $r->dish_qty !== null ? (float) $r->dish_qty : null,
+            'group_id' => $r->group_id,
+            'lines_count' => $lines->count(),
+        ];
+    }
+
     private function mapWasteRecord(WasteRecord $record): array
     {
         return [

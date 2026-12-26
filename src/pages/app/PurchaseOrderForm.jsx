@@ -6,7 +6,6 @@ import { useBranch } from '../../context/BranchContext.jsx';
 import { createPurchaseOrder, getPurchaseOrder, sendPurchaseOrder, updatePurchaseOrder } from '../../services/purchaseOrderService.js';
 import { getIngredients, getSuppliers } from '../../services/catalogService.js';
 import { BRANCH_ALL } from '../../services/mockDashboardData.js';
-import { MOCK_BRANCHES } from '../../services/mockData.js';
 import { formatEGP } from '../../utils/dashboard.js';
 import Button from '../../components/common/Button.jsx';
 import SelectField from '../../components/common/SelectField.jsx';
@@ -25,7 +24,7 @@ const newRow = () => ({ key: `row-${rowKey++}`, ingredientId: '', qty: '', unitC
  */
 export function PurchaseOrderForm() {
   const { user } = useAuth();
-  const { activeBranchId, branchName } = useBranch();
+  const { activeBranchId, branchName, branches } = useBranch();
   const { id } = useParams();
   const editing = Boolean(id);
   const [suppliers, setSuppliers] = useState([]);
@@ -261,7 +260,7 @@ export function PurchaseOrderForm() {
               id="po-branch"
               label="الفرع"
               placeholder="اختار الفرع"
-              options={MOCK_BRANCHES.map((b) => ({ value: b.id, label: b.name }))}
+              options={branches.map((b) => ({ value: b.id, label: b.name }))}
               value={branchId}
               onChange={(e) => setBranchId(e.target.value)}
               error={errors.branchId}

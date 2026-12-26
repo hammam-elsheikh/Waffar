@@ -196,7 +196,54 @@
   border-color: var(--color-error);
 }
 
-/* ---------- Dev hint + temporary pages ---------- */
+/* ---------- Demo one-click logins + temporary pages ---------- */
+.demo-login {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border);
+}
+.demo-login__title {
+  margin: 0 0 0.75rem;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+}
+.demo-login__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+}
+.demo-login__btn {
+  min-height: 44px;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-button);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition: var(--transition);
+}
+.demo-login__btn:last-child {
+  grid-column: 1 / -1;
+}
+.demo-login__btn:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+}
+.demo-login__btn:focus-visible {
+  outline: 3px solid rgba(15, 122, 85, 0.45);
+  outline-offset: 2px;
+}
+.demo-login__btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .dev-hint {
   margin-top: 1.25rem;
   padding: 0.6rem 0.9rem;
@@ -209,20 +256,6 @@
   min-height: 32px;
   cursor: pointer;
   font-weight: var(--weight-semibold);
-}
-.dev-hint ul {
-  margin: 0.4rem 0;
-  padding: 0;
-  list-style: none;
-}
-.dev-hint li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
-}
-.dev-hint code {
-  font-size: 0.8rem;
 }
 
 .session-page {

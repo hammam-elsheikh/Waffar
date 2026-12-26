@@ -76,7 +76,7 @@ export function KitchenDashboard() {
                 {data.todayWaste.map((r) => (
                   <li key={r.id} className="list-row">
                     <span>
-                      {r.material.name} — {r.reasonLabel}
+                      {r.displayName ?? r.material.name} — {r.reasonLabel}
                       <span className="list-row__sub">سجّلها {r.recordedBy}</span>
                     </span>
                     <strong>

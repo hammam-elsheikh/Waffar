@@ -180,12 +180,12 @@ export function ManagerDashboard() {
                 {data.recentWaste.map((r) => (
                   <li key={r.id} className="list-row">
                     <span>
-                      {r.material.name} — {r.reasonLabel}
+                      {r.displayName ?? r.material.name} — {r.reasonLabel}
                       <span className="list-row__sub">
                         {r.qty} {r.material.baseUnit} · سجّلها {r.recordedBy}
                       </span>
                     </span>
-                    <strong>{formatEGP(r.qty * r.unitCost)}</strong>
+                    <strong>{formatEGP(r.grossValue ?? r.qty * r.unitCost)}</strong>
                   </li>
                 ))}
               </ul>
