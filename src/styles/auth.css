@@ -56,6 +56,7 @@
 /* Form side */
 .auth-main {
   display: flex;
+  min-width: 0;
   align-items: center;
   justify-content: center;
   padding: 2.5rem 1.5rem;
@@ -65,6 +66,7 @@
 }
 .auth-card {
   width: 100%;
+  min-width: 0;
   max-width: 560px;
   padding: 2.5rem;
   background: var(--color-surface);
@@ -102,7 +104,7 @@
 }
 .auth-grid-2 {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.15rem;
 }
 .auth-switch {
@@ -126,7 +128,7 @@
 }
 .role-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
 }
 .role-card {
@@ -211,11 +213,12 @@
 }
 .demo-login__grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
 }
 .demo-login__btn {
   min-height: 44px;
+  min-width: 0;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -341,11 +344,11 @@
 /* ---------- Responsive ---------- */
 @media (min-width: 640px) {
   .auth-grid-2 {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
   }
   .role-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -361,7 +364,7 @@
 /* Tablet & mobile: brand panel becomes a compact header band */
 @media (max-width: 899px) {
   .auth-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
   .auth-brand {
