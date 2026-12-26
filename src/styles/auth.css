@@ -368,7 +368,7 @@
     grid-template-rows: auto 1fr;
   }
   .auth-brand {
-    padding: 1.25rem 1.5rem 3.5rem;
+    padding: 1.25rem 1.5rem 2.5rem;
     border-radius: 0 0 28px 28px;
   }
   .auth-brand__copy,
@@ -383,8 +383,8 @@
     padding: 0 1rem 2rem;
   }
   .auth-card {
-    margin-top: -2rem;
-    padding: 1.75rem 1.25rem;
+    margin-top: -1.5rem;
+    padding: 2.25rem 1.25rem 1.75rem;
   }
   .auth-header h1 {
     font-size: 1.6rem;
