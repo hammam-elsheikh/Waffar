@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Timer, Trash2, UtensilsCrossed } from 'lucide-react';
+import { ChevronDown, Timer, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext.jsx';
 import { getKitchenDashboard } from '../../services/dashboardService.js';
+import { getRecipes } from '../../services/menuService.js';
 import { BATCH_STATUS_META, dayGreeting } from '../../utils/dashboard.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { DashboardCard } from '../../components/dashboard/DashboardCard.jsx';
@@ -14,6 +15,28 @@ export function KitchenDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [expandedId, setExpandedId] = useState(null);
+  const [recipesByItem, setRecipesByItem] = useState({});
+  const [recipesLoading, setRecipesLoading] = useState(false);
+
+  const toggleRecipe = async (dishId) => {
+    if (expandedId === dishId) {
+      setExpandedId(null);
+      return;
+    }
+    setExpandedId(dishId);
+    if (recipesByItem[dishId]) return;
+    setRecipesLoading(true);
+    try {
+      const result = await getRecipes(dishId, user?.role);
+      const active = (result.recipes ?? []).filter((r) => r.isActive);
+      setRecipesByItem((prev) => ({ ...prev, [dishId]: active }));
+    } catch {
+      setRecipesByItem((prev) => ({ ...prev, [dishId]: [] }));
+    } finally {
+      setRecipesLoading(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -114,19 +137,57 @@ export function KitchenDashboard() {
         <div className="dash-span-12">
           <DashboardCard title="المنيو">
             <ul className="menu-grid">
-              {data.menuItems.map((dish) => (
-                <li key={dish.id} className="menu-item">
-                  <span className="menu-item__icon" aria-hidden>
-                    <UtensilsCrossed size={20} />
-                  </span>
-                  <span className="menu-item__text">
-                    <span className="menu-item__name">{dish.name}</span>
-                    <span className="menu-item__cat">{dish.category}</span>
-                  </span>
-                </li>
-              ))}
+              {data.menuItems.map((dish) => {
+                const isExpanded = expandedId === dish.id;
+                const recipes = recipesByItem[dish.id];
+                return (
+                  <li key={dish.id} className="menu-item menu-item--expandable">
+                    <button
+                      type="button"
+                      className="menu-item__btn"
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleRecipe(dish.id)}
+                    >
+                      <span className="menu-item__icon" aria-hidden>
+                        <UtensilsCrossed size={20} />
+                      </span>
+                      <span className="menu-item__text">
+                        <span className="menu-item__name">{dish.name}</span>
+                        <span className="menu-item__cat">{dish.category}</span>
+                      </span>
+                      <ChevronDown
+                        size={18}
+                        aria-hidden
+                        className={`menu-item__chevron ${isExpanded ? 'menu-item__chevron--open' : ''}`}
+                      />
+                    </button>
+                    {isExpanded && (
+                      <div className="recipe-view">
+                        {recipesLoading && !recipes ? (
+                          <p>بنحمّل الوصفة…</p>
+                        ) : !recipes || recipes.length === 0 ? (
+                          <p>الطبق ده لسه مالوش وصفة.</p>
+                        ) : (
+                          recipes.map((recipe) => (
+                            <ul key={recipe.id} className="recipe-list">
+                              {recipe.items.map((line) => (
+                                <li key={line.ingredientId}>
+                                  <span>{line.ingredientName}</span>
+                                  <strong>
+                                    {line.qty.toLocaleString('ar-EG')} {line.unit}
+                                  </strong>
+                                </li>
+                              ))}
+                            </ul>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
-            <p className="card__hint">دوس على أي طبق في صفحة المنيو عشان تشوف مكوناته.</p>
+            <p className="card__hint">دوس على أي طبق عشان تشوف مكونات وصفته.</p>
           </DashboardCard>
         </div>
       </div>
