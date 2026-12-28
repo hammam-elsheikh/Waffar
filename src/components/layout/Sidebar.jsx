@@ -1,19 +1,12 @@
-import { LogOut } from 'lucide-react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import Logo from '../common/Logo.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { getNavItems } from '../../utils/navigation.js';
 
 export function Sidebar() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   if (!user) return null;
   const items = getNavItems(user.role);
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login', { replace: true });
-  };
 
   return (
     <aside className="sidebar" aria-label="القائمة الرئيسية">
@@ -32,13 +25,6 @@ export function Sidebar() {
           );
         })}
       </nav>
-
-      <div className="sidebar__footer">
-        <button type="button" className="sidebar__logout" onClick={handleLogout}>
-          <LogOut size={18} aria-hidden />
-          تسجيل الخروج
-        </button>
-      </div>
     </aside>
   );
 }
