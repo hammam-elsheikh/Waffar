@@ -22,7 +22,6 @@ export const SETTING_META = Object.freeze({
     inputType: 'number',
     step: 1,
     min: 0,
-    unit: 'جنيه',
   },
   variance_tolerance: {
     explanation: 'الفرق بين العدّ الفعلي والمتوقع في الجرد بيتعلم «خارج الحد» لما يتعدى النسبة دي. 0.03 معناها 3%.',
@@ -30,7 +29,6 @@ export const SETTING_META = Object.freeze({
     step: 0.01,
     min: 0,
     max: 1,
-    unit: 'نسبة (0.03 = 3%)',
   },
   session_lifetime_minutes: {
     explanation: 'مدة الجلسة قبل ما المستخدم يحتاج يسجّل دخول تاني. بتتطبق على الجلسات الجديدة بس.',
@@ -38,14 +36,12 @@ export const SETTING_META = Object.freeze({
     step: 1,
     min: 0,
     max: 10080,
-    unit: 'دقيقة',
   },
   low_stock_threshold: {
     explanation: 'القيمة الافتراضية اللي بتتقترح كحد أدنى لما تتضاف خامة جديدة. الخامات الموجودة ليها حد خاص بيها.',
     inputType: 'number',
     step: 0.5,
     min: 0,
-    unit: 'كمية',
   },
 });
 

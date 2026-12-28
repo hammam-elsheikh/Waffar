@@ -118,7 +118,7 @@ export function AdminSettingsPage() {
             <TextField
               key={key}
               id={`setting-${key}`}
-              label={`${setting.label} (${meta.unit})`}
+              label={setting.label}
               type="number"
               ltr
               step={meta.step}
