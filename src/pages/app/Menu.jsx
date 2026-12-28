@@ -5,7 +5,7 @@ import { useAuth } from '../../hooks/useAuth.js';
 import { useBranch } from '../../context/BranchContext.jsx';
 import { deleteMenuItem, getMenuItems, getRecipes } from '../../services/menuService.js';
 import { BRANCH_ALL } from '../../services/mockDashboardData.js';
-import { formatEGP } from '../../utils/dashboard.js';
+import { formatEGP, formatRecipeQty } from '../../utils/dashboard.js';
 import { ACTIONS, can, canSeeFinancials, MODULES } from '../../utils/permissions.js';
 import TextField from '../../components/common/TextField.jsx';
 import Button from '../../components/common/Button.jsx';
@@ -299,9 +299,7 @@ export function MenuPage() {
                             {recipe.items.map((line) => (
                               <li key={line.ingredientId}>
                                 <span>{line.ingredientName}</span>
-                                <strong>
-                                  {line.qty.toLocaleString('ar-EG')} {line.unit}
-                                </strong>
+                                <strong>{formatRecipeQty(line.qty, line.unit)}</strong>
                               </li>
                             ))}
                           </ul>

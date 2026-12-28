@@ -122,6 +122,19 @@ export function formatEGP(value) {
   return `${Math.round(value).toLocaleString('ar-EG')} ج`;
 }
 
+/**
+ * Recipe quantities are stored in the ingredient's base unit (كجم / لتر),
+ * but a cook reads grams and millilitres — convert for display only.
+ * Pieces and already-small units pass through unchanged.
+ */
+export function formatRecipeQty(qty, unit) {
+  const small = { 'كجم': 'جم', 'لتر': 'مل' }[unit];
+  if (!small) return `${Number(qty).toLocaleString('ar-EG')} ${unit}`;
+  const converted = Math.round(Number(qty) * 1000 * 100) / 100;
+  return `${converted.toLocaleString('ar-EG')} ${small}`;
+}
+
+
 /** "اليوم" / "أمس" / "منذ N يوم" / "منذ N ساعة" for notification timestamps. */
 export function timeAgo(isoDate) {
   const diffMs = Date.now() - new Date(isoDate).getTime();

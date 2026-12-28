@@ -4,7 +4,7 @@ import { ChevronDown, Timer, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext.jsx';
 import { getKitchenDashboard } from '../../services/dashboardService.js';
 import { getRecipes } from '../../services/menuService.js';
-import { BATCH_STATUS_META, dayGreeting } from '../../utils/dashboard.js';
+import { BATCH_STATUS_META, dayGreeting, formatRecipeQty } from '../../utils/dashboard.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { DashboardCard } from '../../components/dashboard/DashboardCard.jsx';
 import { StatCard } from '../../components/dashboard/StatCard.jsx';
@@ -173,9 +173,7 @@ export function KitchenDashboard() {
                               {recipe.items.map((line) => (
                                 <li key={line.ingredientId}>
                                   <span>{line.ingredientName}</span>
-                                  <strong>
-                                    {line.qty.toLocaleString('ar-EG')} {line.unit}
-                                  </strong>
+                                  <strong>{formatRecipeQty(line.qty, line.unit)}</strong>
                                 </li>
                               ))}
                             </ul>
