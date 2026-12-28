@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Boxes, Package, Search, Timer } from 'lucide-react';
+import { Boxes, LayoutGrid, Package, Search, Table2, Timer } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useBranch } from '../../context/BranchContext.jsx';
 import { getInventory } from '../../services/inventoryService.js';
@@ -14,6 +14,13 @@ const FILTERS = Object.freeze({
   BELOW_PAR: 'below_par',
   EXPIRING_SOON: 'expiring_soon',
 });
+
+const VIEWS = Object.freeze({
+  CARDS: 'cards',
+  TABLE: 'table',
+});
+
+const VIEW_STORAGE_KEY = 'waffer.inventory.view';
 
 const FILTER_LABELS = {
   [FILTERS.ALL]: 'الكل',
@@ -40,6 +47,22 @@ export function InventoryPage() {
   const [error, setError] = useState(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(FILTERS.ALL);
+  const [view, setView] = useState(() => {
+    try {
+      return localStorage.getItem(VIEW_STORAGE_KEY) === VIEWS.TABLE ? VIEWS.TABLE : VIEWS.CARDS;
+    } catch {
+      return VIEWS.CARDS;
+    }
+  });
+
+  const changeView = (next) => {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_STORAGE_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  };
 
   const showMoney = canSeeFinancials(user?.role);
 
@@ -119,10 +142,72 @@ export function InventoryPage() {
             </button>
           ))}
         </div>
+        <div className="inv-filters" role="group" aria-label="طريقة العرض">
+          <button
+            type="button"
+            className={`filter-chip ${view === VIEWS.CARDS ? 'filter-chip--active' : ''}`}
+            aria-pressed={view === VIEWS.CARDS}
+            onClick={() => changeView(VIEWS.CARDS)}
+          >
+            <LayoutGrid size={16} aria-hidden /> كروت
+          </button>
+          <button
+            type="button"
+            className={`filter-chip ${view === VIEWS.TABLE ? 'filter-chip--active' : ''}`}
+            aria-pressed={view === VIEWS.TABLE}
+            onClick={() => changeView(VIEWS.TABLE)}
+          >
+            <Table2 size={16} aria-hidden /> جدول
+          </button>
+        </div>
       </div>
 
       {visible.length === 0 ? (
         <p className="card__empty">مفيش خامات مطابقة للبحث أو التصفية.</p>
+      ) : view === VIEWS.TABLE ? (
+        <DashboardCard title="الخامات">
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>الخامة</th>
+                  <th>التصنيف</th>
+                  <th>المتاح</th>
+                  <th>الحد الأدنى</th>
+                  <th>الدفعات</th>
+                  <th>أقرب انتهاء</th>
+                  {showMoney && <th>القيمة</th>}
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((m) => {
+                  const nearest = m.batches.length
+                    ? m.batches.reduce((a, b) => (b.daysLeft < a.daysLeft ? b : a))
+                    : null;
+                  return (
+                    <tr key={m.id}>
+                      <td><strong>{m.name}</strong></td>
+                      <td>{m.category}</td>
+                      <td>{m.stock} {m.baseUnit}</td>
+                      <td>{m.parLevel} {m.baseUnit}</td>
+                      <td>{m.batches.length}</td>
+                      <td>{nearest ? batchExpiryText(nearest) : '—'}</td>
+                      {showMoney && <td>{formatEGP(m.value)}</td>}
+                      <td>
+                        {m.belowPar ? (
+                          <span className="pill pill--error">تحت الحد الأدنى</span>
+                        ) : (
+                          <span className="pill pill--ok">متاح</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </DashboardCard>
       ) : (
         <div className="inv-grid">
           {visible.map((m) => (
