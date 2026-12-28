@@ -253,10 +253,13 @@ export function MenuPage() {
                   {canDelete && (
                     <Button
                       variant="danger"
+                      className="btn--icon-only"
                       loading={busyId === item.id}
+                      aria-label={`احذف ${item.name}`}
+                      title="حذف"
                       onClick={() => setConfirmDeleteId(item.id)}
                     >
-                      <Trash2 size={16} aria-hidden /> حذف
+                      <Trash2 size={18} aria-hidden />
                     </Button>
                   )}
                 </div>

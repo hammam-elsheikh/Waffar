@@ -120,8 +120,14 @@ export function AdminBranchesPage() {
                           </Button>
                         </>
                       ) : (
-                        <Button variant="danger" onClick={() => setConfirmDeleteId(b.id)}>
-                          <Trash2 size={18} aria-hidden="true" /> حذف
+                        <Button
+                          variant="danger"
+                          className="btn--icon-only"
+                          aria-label="حذف الفرع"
+                          title="حذف"
+                          onClick={() => setConfirmDeleteId(b.id)}
+                        >
+                          <Trash2 size={18} aria-hidden="true" />
                         </Button>
                       ))}
                     </div>

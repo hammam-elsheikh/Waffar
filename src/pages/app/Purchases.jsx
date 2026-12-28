@@ -333,8 +333,14 @@ export function PurchasesPage() {
                         </Button>
                       </>
                     ) : (
-                      <Button variant="outline" onClick={() => setConfirmDeleteId(o.id)}>
-                        <Trash2 size={18} aria-hidden /> احذف
+                      <Button
+                        variant="outline"
+                        className="btn--icon-only"
+                        aria-label="احذف الطلب"
+                        title="احذف"
+                        onClick={() => setConfirmDeleteId(o.id)}
+                      >
+                        <Trash2 size={18} aria-hidden />
                       </Button>
                     ))}
                   {canReceive && ['sent', 'partially_received'].includes(o.status) && (
@@ -425,8 +431,14 @@ export function PurchasesPage() {
                           </Button>
                         </>
                       ) : (
-                        <Button variant="outline" onClick={() => setConfirmSupplierDeleteId(s.id)}>
-                          <Trash2 size={18} aria-hidden /> احذف
+                        <Button
+                          variant="outline"
+                          className="btn--icon-only"
+                          aria-label="احذف المورّد"
+                          title="احذف"
+                          onClick={() => setConfirmSupplierDeleteId(s.id)}
+                        >
+                          <Trash2 size={18} aria-hidden />
                         </Button>
                       ))}
                   </div>

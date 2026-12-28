@@ -50,6 +50,11 @@
 .btn--block {
   width: 100%;
 }
+.btn--icon-only {
+  width: var(--control-height);
+  padding: 0;
+  flex: none;
+}
 .btn:disabled {
   cursor: not-allowed;
   opacity: 0.55;

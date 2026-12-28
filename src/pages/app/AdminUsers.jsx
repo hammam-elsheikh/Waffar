@@ -183,11 +183,13 @@ export function AdminUsersPage() {
                         ) : (
                           <Button
                             variant="danger"
+                            className="btn--icon-only"
                             disabled={Boolean(disabledReason)}
-                            title={disabledReason ?? undefined}
+                            title={disabledReason ?? 'حذف'}
+                            aria-label="حذف المستخدم"
                             onClick={() => setConfirmDeleteId(u.id)}
                           >
-                            <Trash2 size={18} aria-hidden="true" /> حذف
+                            <Trash2 size={18} aria-hidden="true" />
                           </Button>
                         ))}
                       </div>
