@@ -3,7 +3,6 @@ import { LogOut, MoreHorizontal, Plus, User } from 'lucide-react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
 import { getBottomNavItems, getNavItems } from '../../utils/navigation.js';
-import { getRoleLabel } from '../../utils/roles.js';
 
 export function BottomNav({ onQuickAction }) {
   const { user, logout } = useAuth();
@@ -49,7 +48,7 @@ export function BottomNav({ onQuickAction }) {
           <div className="sheet">
             <div className="sheet__handle" aria-hidden />
             <p className="sheet__user">
-              {user.fullName} · {getRoleLabel(user.role)}
+              {user.fullName}
             </p>
             <ul className="sheet__list">
               {extraItems.map((item) => {

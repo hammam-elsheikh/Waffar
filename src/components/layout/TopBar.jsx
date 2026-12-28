@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ChevronDown, LogOut, Search, User } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
-import { getRoleLabel } from '../../utils/roles.js';
 import { BranchSelector } from './BranchSelector.jsx';
 import { GlobalSearch } from './GlobalSearch.jsx';
 import { NotificationBell } from './NotificationBell.jsx';
@@ -38,7 +37,6 @@ export function TopBar() {
             </span>
             <span className="topbar__user-text">
               <span className="topbar__user-name">{user.fullName}</span>
-              <span className="topbar__user-role">{getRoleLabel(user.role)}</span>
             </span>
             <ChevronDown size={16} aria-hidden />
           </button>
