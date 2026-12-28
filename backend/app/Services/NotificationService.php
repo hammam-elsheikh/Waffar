@@ -108,6 +108,19 @@ class NotificationService
         ]);
     }
 
+    /** Expired batches were auto-logged as waste — the loss, for the record. */
+    public function notifyExpiredWaste(string $branchId, string $branchName, int $batches, float $totalValue): Notification
+    {
+        return Notification::create([
+            'branch_id' => $branchId,
+            'type' => NotificationType::WasteReview,
+            'title' => 'هدر تلقائي — صلاحية منتهية',
+            'body' => "{$branchName} — {$batches} دفعة انتهت صلاحيتها واتسجّلت هدر تلقائياً بقيمة {$this->formatNumber($totalValue)} ج.",
+            'link' => '/waste',
+            'audience' => [UserRole::Owner->value, UserRole::BranchManager->value],
+        ]);
+    }
+
     /** 1,600 / 372.15 / 2.5 — thousands separated, no trailing zeros. */
     private function formatNumber(float $value): string
     {

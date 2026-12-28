@@ -9,6 +9,7 @@ use App\Http\Resources\MovementResource;
 use App\Models\InventoryBatch;
 use App\Models\InventoryMovement;
 use App\Services\BranchScope;
+use App\Services\ExpiredBatchService;
 use App\Services\StockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,11 +19,14 @@ class InventoryController extends Controller
     public function __construct(
         private readonly StockService $stock,
         private readonly BranchScope $branches,
+        private readonly ExpiredBatchService $expiry,
     ) {}
 
     /** The inventory summary the Inventory page renders. */
     public function index(Request $request): JsonResponse
     {
+        $this->expiry->runIfDue();
+
         $branchId = $this->branches->resolveForRead($request->user(), $request->query('branch_id'));
         $summary = $this->stock->inventorySummary($request->user(), $branchId);
 

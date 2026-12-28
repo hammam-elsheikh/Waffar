@@ -50,6 +50,11 @@ class WasteRecordSeeder extends Seeder
 
         foreach ($records as [$id, $branchId, $ingredientId, $qty, $unitCost, $reasonId, $days, $hours, $recordedBy, $status]) {
             $date = Carbon::now()->subDays($days)->subHours($hours);
+            // "Today" records (days = 0) must stay today even when seeding
+            // runs in the small hours and subHours crosses midnight.
+            if ($days === 0 && ! $date->isToday()) {
+                $date = Carbon::today();
+            }
 
             WasteRecord::create([
                 'id' => $id,

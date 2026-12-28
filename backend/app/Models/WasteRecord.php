@@ -53,6 +53,18 @@ class WasteRecord extends Model
         return $this->gross_value > ($limit ?? self::AUTO_APPROVE_LIMIT);
     }
 
+    /** Next waste id in the w-## sequence (max + 1, counting trashed rows so a deleted record's id is never reused). */
+    public static function nextId(): string
+    {
+        $max = self::withTrashed()
+            ->where('id', 'like', 'w-%')
+            ->get()
+            ->map(fn (self $record) => (int) ltrim(substr($record->id, 2), '0'))
+            ->max();
+
+        return 'w-'.str_pad((string) (($max ?? 0) + 1), 2, '0', STR_PAD_LEFT);
+    }
+
     public function canBeReviewed(): bool
     {
         return $this->status->canBeReviewed();

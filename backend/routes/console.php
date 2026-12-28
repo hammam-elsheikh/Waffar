@@ -12,3 +12,8 @@ Artisan::command('inspire', function () {
 // newest 7 sets. Runs on the server's scheduler, not in local dev —
 // `php artisan schedule:work` or a cron entry for `schedule:run`.
 Schedule::command('waffar:backup --prune')->dailyAt('02:00');
+
+// Daily expiry sweep: overdue batches become automatic waste. Also runs
+// lazily once a day on dashboard/inventory loads (no scheduler on the
+// demo hosting), so this is the belt to that braces.
+Schedule::command('waffar:expire-batches')->dailyAt('01:00');

@@ -50,7 +50,7 @@ class WasteService
 
         $record = DB::transaction(function () use ($data, $user, $ingredient, $unitCost, $grossValue) {
             $record = WasteRecord::create([
-                'id' => $this->nextWasteId(),
+                'id' => WasteRecord::nextId(),
                 'branch_id' => $data['branch_id'],
                 'ingredient_id' => $ingredient->id,
                 'reason_id' => $data['reason_id'],
@@ -127,7 +127,7 @@ class WasteService
             $created = [];
             foreach ($lines as $line) {
                 $record = WasteRecord::create([
-                    'id' => $this->nextWasteId(),
+                    'id' => WasteRecord::nextId(),
                     'group_id' => $groupId,
                     'menu_item_id' => $item->id,
                     'dish_qty' => $dishQty,
@@ -255,18 +255,6 @@ class WasteService
                 'status' => 'السجل ده مش مستني مراجعة (حالته: '.$record->status->label().').',
             ]);
         }
-    }
-
-    /** Next waste id in the w-## sequence (max + 1, counting trashed rows so a deleted record's id is never reused). */
-    private function nextWasteId(): string
-    {
-        $max = WasteRecord::withTrashed()
-            ->where('id', 'like', 'w-%')
-            ->get()
-            ->map(fn (WasteRecord $record) => (int) ltrim(substr($record->id, 2), '0'))
-            ->max();
-
-        return 'w-'.str_pad((string) (($max ?? 0) + 1), 2, '0', STR_PAD_LEFT);
     }
 
     /** Next dish-waste group id in the wg-## sequence. */
